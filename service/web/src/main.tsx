@@ -43,11 +43,11 @@ function slideOut(panels: Shown[]): number {
 // A leaderboard page: Survival's or the quests', one player's or a co-op pair's.
 const boardPage = (path: string) => survivalPage(path) !== null || questPage(path) !== null;
 
-// Play leaves the site's app for the game's own page. Leaderboards opens the board last looked at.
+// Play leaves the site's app for the game's own page. High scores opens the last list viewed.
 const MENU: { label: string; href: (board: string) => string; native?: boolean; on: (path: string) => boolean }[] = [
   { label: "Play", href: () => "/play/", native: true, on: () => false },
   { label: "High scores", href: (board) => board, on: boardPage },
-  { label: "Custom", href: () => "/custom", on: (path) => path === "/custom" || path.startsWith("/custom/") },
+  { label: "Custom Quests", href: () => "/custom", on: (path) => path === "/custom" || path.startsWith("/custom/") },
   { label: "News", href: () => "/news", on: (path) => path === "/news" },
   { label: "About", href: () => "/about", on: (path) => path === "/about" },
 ];
@@ -89,7 +89,7 @@ function App() {
     const started = performance.now();
     const early = moving ? slideOut(old.filter((shown) => shown.panel.key === undefined)) : 0;
     const next = await resolve(url, nav).catch(
-      (): Screen => ({ title: "Error", quest: null, panels: [() => <p>The high scores could not be reached.</p>] }),
+      (): Screen => ({ title: "Error", quest: null, panels: [() => <p>Could not load this page. Please try again in a moment.</p>] }),
     );
     if (id !== navigation) return;
     const stays = (shown: Shown, i: number) => shown.panel.key !== undefined && next.panels[i]?.key === shown.panel.key;
@@ -133,7 +133,7 @@ function App() {
         {(layer) => <div class="ground" style={{ "background-image": `url(${layer.url})`, "background-size": `1024px ${layer.height}px` }} />}
       </For>
       <header>
-        <nav class="menu buttons">
+        <nav class="menu" aria-label="Main menu">
           <For each={MENU}>{(item) => <GameButton label={item.label} href={item.href(board())} native={item.native} on={item.on(path())} />}</For>
           <Show when={me().account}>{(id) => <GameButton label="Profile" href={`/players/${id()}`} on={path() === `/players/${id()}`} />}</Show>
         </nav>
@@ -152,7 +152,7 @@ function App() {
       </main>
       <footer>
         <p>
-          <a href={DOCS}>Docs</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://github.com/banteg/crimson">GitHub</a> ·{" "}
+          <a href={DOCS}>Game Guide</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://github.com/banteg/crimson">Source Code</a> ·{" "}
           <a href="https://t.me/+NEHzXtv5_fphZDYy">Telegram</a>
         </p>
         <Show when={me().role}>
@@ -165,7 +165,7 @@ function App() {
           </p>
         </Show>
         <p class="credit">
-          a fan project by <a href="https://banteg.xyz">banteg</a>. not affiliated with 10tons
+          A fan site by <a href="https://banteg.xyz">banteg</a>. Unofficial and independent of 10tons.
         </p>
       </footer>
     </div>

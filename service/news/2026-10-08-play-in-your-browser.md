@@ -1,7 +1,7 @@
-# Play It in Your Browser
+# Play Crimsonland in your browser!
 
-<a href="/play/" data-native>crimson.land/play</a> runs Crimsonland 1.9.93 in your browser. It isn't a remake, and it isn't the Python port: it's the original game, compiled from the recovered source. There's nothing to install. It downloads the game files on your first visit and keeps your saves in the browser. The same game also builds as a desktop client for macOS and Linux.
+<a href="/play/" data-native>Click here to play</a>. The game downloads its files on your first visit. Your browser keeps your saved games.
 
-The documented bugs are fixed, and the **Ranked** box and internet scores work here too, on the same boards.
+We've compiled the recovered Crimsonland Classic 1.9.93 source for the browser, fixed a few dozen bugs and hooked up **Ranked** to the same Internet high scores as the Python version. The same source also builds a desktop game for Mac and Linux.
 
-Ranked quests also changed today: a ranked quest now plays on the save that has just unlocked it, with only the weapons and perks the campaign has handed out so far. Quest scores set under the old rules have left the boards.
+One change to ranked quests today. Everybody now starts with just the weapons and perks available when the quest first opens. We've cleared the old quest times to give everybody an even start.

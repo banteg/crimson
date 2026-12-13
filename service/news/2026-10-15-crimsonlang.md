@@ -1,7 +1,7 @@
-# Crimsonlang
+# Make your own quests
 
-Crimsonland now comes with a Crimsonlang. A quest is a short recipe: pick the starting weapon and the terrain, then arrange the original's enemies into timed waves, with loops and patterns. Switch off bonuses, perks or weapon drops if you're feeling mean.
+Ever thought a particular quest could do with a few more spiders? Now you can put them there yourself.
 
-Beat your quest, then publish it with `crimson quest publish`. Only a quest someone has cleared can go up, and the clear comes along as proof. Each one gets its own page under [Custom](/custom), with a preview of the arena, a leaderboard and the recipe to copy.
+We've called the little language for writing quests [Crimsonlang](https://crimson.banteg.xyz/formats/quest-dsl/). Pick a starting weapon and a playing field, then tell the monsters when and where to appear. You can even turn off bonuses, perks and weapon drops.
 
-Can't be bothered to learn a language? <a href="/custom/llm.txt" data-native>crimson.land/custom/llm.txt</a> is the whole spec in one file. Hand it to your favourite AI and ask for something horrible.
+There's one catch. You have to finish your own quest before you can publish it with `crimson quest publish`. Each entry in [Custom Quests](/custom) gets a map, a replay and a high score list. There's also a <a href="/custom/llm.txt" data-native>plain text reference</a> if you'd like an AI to help write one.

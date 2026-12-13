@@ -1,5 +1,5 @@
-# Lights, Camera, Action
+# Turn out the lights
 
-Two new toys this week. Any replay can now be rendered to a video with the game's sound in sync, which beats pointing a phone at your screen.
+Try starting the Python game with `crimson --rtx`. Fire a few shots with the Ion Rifle and watch the ground light up. Plasma and Fire Bullets work too.
 
-And there's a new RTX render mode. For now it lights the projectiles: Ion beams, Fire Bullets and plasma throw their glow onto the ground around them. Start the game with `crimson --rtx` and turn off the lights.
+Also new this week, you can make a movie of a replay, complete with sound. No more trying to explain to your friends just how close you came.

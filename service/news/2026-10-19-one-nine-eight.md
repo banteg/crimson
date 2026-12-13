@@ -1,5 +1,7 @@
-# 1.9.8 Too
+# Another 850 functions
 
-Version 1.9.8, the Reflexive release from August 2003, now matches as well. Every one of its 850 game and engine functions compiles from the recovered source to the original's instructions. Four of them still differ by a single interchangeable byte, so by bytes it stands at 98.7%. Close enough.
+We've made another trip to August 2003. All 850 game and engine functions in the Reflexive release of Crimsonland 1.9.8 now compile to matching instructions.
 
-That's two versions of Crimsonland, seven years apart, rebuilt from one source tree. The rest of the old versions are tracked on [decomp.dev](https://decomp.dev/banteg/crimson).
+There are four functions where the compiler still picks a different byte for the same instruction. The byte-for-byte match stands at 98.7%.
+
+That's two versions of Crimsonland built from the same source. [Here's how the others are coming along.](https://decomp.dev/banteg/crimson)

@@ -1,9 +1,9 @@
-# Bring a Friend
+# Bring a friend!
 
-Crimsonland always had two-player co-op, as long as you both fit at one keyboard. Now you can play from two computers.
+Two players used to mean four hands on one keyboard. We've made a little more room.
 
-Click **Play co-op** on <a href="/play/" data-native>crimson.land/play</a> and send your friend the invite link. Once they join, play Survival or any quest together. Rollback netcode keeps your aim snappy under moderate lag, and a relay steps in when a direct connection won't work.
+Press **Play co-op** on the <a href="/play/" data-native>Play page</a>, send the invitation link to a friend and have them press **Join**. You can play Survival or any quest together. If your computers can't connect directly we'll relay the game for you.
 
-You share the experience, the level and the perks, but each of you has your own gun. Whoever opens the perk menu picks for both of you, so try not to argue about Fatal Lottery.
+You share experience, levels and perks. Each player has a separate health bar and weapon. Whoever opens the perk menu first picks for both of you, so please discuss Fatal Lottery beforehand.
 
-Co-op runs rank as a pair on their own boards, and their replays play back with the two-player camera.
+You'll find your names together on the two-player high score lists. The replay shows both of you.

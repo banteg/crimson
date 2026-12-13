@@ -256,9 +256,9 @@ A formation is one entry that brings a leader and linked followers. The last fol
 You need uv (docs.astral.sh/uv). The game fetches its assets on first launch, with permission from the original developer.
 
 ```sh
-uvx crimsonland@latest quest build my.quest
-uvx crimsonland@latest quest play my.quest
-uvx crimsonland@latest quest publish my.quest
+uvx --from 'crimsonland[quests]' crimson quest build my.quest
+uvx --from 'crimsonland[quests]' crimson quest play my.quest
+uvx --from 'crimsonland[quests]' crimson quest publish my.quest
 ```
 
 - `build` compiles and prints the quest's ID, weapon, terrain, entry count and copies; errors name the line. `--json` prints the resolved table.

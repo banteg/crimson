@@ -1,7 +1,7 @@
-# Online, the Hard Way
+# Two players over the Internet
 
-Co-op in the Python port now works over the internet, not just on a LAN. Someone runs a small relay server, the host shares a room code, and a friend joins with it.
+You can now play the Python version with a friend over the Internet. One of you has to run a small relay server. The host gets a room code and the other player uses it to join.
 
-It runs on rollback netcode: each game races ahead on its own input and quietly corrects itself when your friend's arrives, so your aim never waits on the network.
+Your computer carries on playing while it waits for news from the other end. When your friend's moves arrive it goes back and corrects any mistakes. This is called rollback, and it means you can aim without waiting for a round trip.
 
-It's for the brave for now, since you have to run the relay yourself. Stay tuned.
+Volunteers with two computers and a great deal of patience are welcome.

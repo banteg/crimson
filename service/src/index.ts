@@ -212,13 +212,13 @@ async function handle(request: Request, env: Env, url: URL): Promise<Response> {
     if (url.searchParams.has("coop"))
       return withPreview(page, url, {
         title: "Co-op invite",
-        description: "You're invited to play Crimsonland together. Open the link, press Join, and fight side by side in the same arena.",
+        description: "Your partner is waiting! Open the invitation and press Join to play Crimsonland together.",
         image: null,
         player: null,
       });
     return withPreview(page, url, {
       title: "Play",
-      description: "Crimsonland in your browser, alone or with a friend online: the 2003 game, recovered from crimsonland.exe.",
+      description: "Play Crimsonland in your browser. Choose Play co-op to invite a friend. No installation required!",
       image: null,
       player: { url: url.toString(), width: VIEW_W, height: VIEW_H },
     });
@@ -373,7 +373,7 @@ interface Preview {
   player: { url: string; width: number; height: number } | null;
 }
 
-const SITE_DESCRIPTION = "Crimsonland, as it was in 2003. Now with online co-op. Play in your browser and chase internet high scores where every run is a replay you can watch.";
+const SITE_DESCRIPTION = "Welcome to Crimsonland! Play the classic 2003 game in your browser, alone or with a friend. Can you make the Internet high score list?";
 // The preview of a page with no image of its own: a moment of the Survival board's top run (public/og.jpg).
 const SITE_IMAGE = { path: "/og.jpg", width: 1200, height: 630 };
 
@@ -402,7 +402,7 @@ async function routePreview(env: Env, url: URL): Promise<Preview> {
     const byline = quest.author ? ` by ${quest.author}` : "";
     return {
       title: buildTitle(`${quest.title}${byline}`, build),
-      description: `Play "${quest.title}"${byline} in the browser (${quest.definition.entries.length} spawn entries) and compete on its high score list.`,
+      description: `Can you beat the best time on "${quest.title}"${byline}? Play this custom quest in your browser or watch the replay.`,
       image: { url: `${url.origin}/runs/${quest.first_run_id}.png`, width: CARD_WIDTH, height: CARD_HEIGHT },
       player: { url: `${url.origin}${questPlayPath(quest.id, build)}`, width: VIEW_W, height: VIEW_H },
     };
