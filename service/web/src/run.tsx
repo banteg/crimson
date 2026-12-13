@@ -595,15 +595,13 @@ function Arena(props: { id: string; run: RunTimeline; cursor: Cursor; outcome: s
         when={coop}
         fallback={
           <p class="muted arena-note">
-            The battlefield as the run left it. The white trail follows the last {TRAIL_S} seconds before the cursor, or before the run
-            ended.{" "}
+            The white line shows the last {TRAIL_S} seconds of play. Move over a graph to follow the trooper earlier in the game.{" "}
             {props.outcome === "quest_completed" ? "The green check marks where the level was completed." : props.outcome === "death" ? "The red X marks where the trooper fell." : "The gold circle marks where the run ended."}
           </p>
         }
       >
         <p class="muted arena-note">
-          The battlefield as the run left it. Each trail follows a trooper's last {TRAIL_S} seconds before the cursor, or before the run
-          ended:{" "}
+          Each trail shows the last {TRAIL_S} seconds of play. Move over a graph to follow{" "}
           <For each={run.seats}>
             {(seat, i) => (
               <>
@@ -666,7 +664,7 @@ function QuestScore(props: { detail: RunDetailView }) {
         <dt>Unpicked Perks <span class="muted">({result.pending_perks})</span></dt><dd>{adjustment(perkBonus)}</dd>
       </dl>
       <Show when={result.elapsed_ms - lifeBonus - perkBonus === 0}>
-        <p class="muted">0:00.000 is clamped to 0:00.001, just like the original high score table.</p>
+        <p class="muted">As in the original game, a time of 0:00.000 goes on the list as 0:00.001.</p>
       </Show>
     </div>
   );
@@ -772,7 +770,7 @@ export function runPanels(detail: RunDetailView, reload: () => void): (() => JSX
         </p>
         <p class="muted">Rules {detail.rules} · Game version: {detail.game_version}</p>
         <Show when={detail.retired}>
-          {(reason) => <p class="muted">Retired from the boards: {reason()}. The game no longer plays it as recorded.</p>}
+          {(reason) => <p class="muted">This score has left the list ({reason()}). The replay no longer plays back correctly.</p>}
         </Show>
         <p class="buttons">
           <Show when={!detail.retired}>
@@ -786,7 +784,7 @@ export function runPanels(detail: RunDetailView, reload: () => void): (() => JSX
     </div>
   );
   const moderation = detail.moderation ? [() => <RunModerationPanel detail={detail} reload={reload} />] : [];
-  if (!run) return [header, () => <p class="muted">This run's timeline is not available.</p>, ...moderation];
+  if (!run) return [header, () => <p class="muted">No graphs are available for this game.</p>, ...moderation];
   const [t, set] = createSignal<number | null>(null);
   const cursor: Cursor = { t, set };
   const [showTop, setShowTop] = createSignal(detail.top !== null);

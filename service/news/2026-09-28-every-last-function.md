@@ -1,7 +1,7 @@
-# Every Last Function
+# 858 out of 858!
 
-All 858 game and engine functions in `crimsonland.exe` and `grim.dll` now come from recovered C/C++ source that Visual C++ 6 compiles back to the original machine code, instruction for instruction. That's called a matching decompilation, and for 1.9.93, the Crimsonland Classic build on GOG, it is now complete.
+In June we had about 850 functions to go. Today we have none.
 
-Why bother, when the Python port already plays the same? Because there's no more guessing. If the source compiles to the same bytes, it *is* the game.
+We've recovered all 858 game and engine functions in `crimsonland.exe` and `grim.dll` for Crimsonland Classic 1.9.93, the GOG version. Feed the C and C++ source to Visual C++ 6 and out comes the original machine code, instruction for instruction.
 
-Older versions are measured against the same source on [decomp.dev](https://decomp.dev/banteg/crimson). Next up: compiling it for things Visual C++ 6 never dreamed of.
+This is called a matching decompilation. You can [follow the older versions here](https://decomp.dev/banteg/crimson). In the meantime we're going to see what else we can get this thing to run on.

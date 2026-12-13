@@ -1,5 +1,5 @@
-# Byte for Byte
+# Dusting off Visual C++ 6
 
-New project within the project: a matching decompilation. The goal is C++ source that, fed to the same Visual C++ 6 compiler the original was built with, comes out as exactly the same machine code as the original `crimsonland.exe`. Not similar. Identical.
+Here's a little project for the summer. Can we write C++ which produces exactly the same machine code as the original `crimsonland.exe` when we compile it with Visual C++ 6?
 
-The first handful of functions match today: the weapon table, bonus slots, perk counts. Only about 850 to go.
+So far we've got the weapon table, bonus slots and perk counts to match. Only another 850 functions or so to go!

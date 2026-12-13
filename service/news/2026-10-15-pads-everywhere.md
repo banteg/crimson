@@ -1,5 +1,5 @@
-# Pads Everywhere
+# Put the keyboard away
 
-The browser and desktop games now play start to finish on a gamepad: menus, every mode, perk picks, pause, and even typing your name for the high scores. PlayStation, Xbox and Switch Pro pads all work.
+You can now play the browser and desktop versions from start to finish on a PlayStation, Xbox or Switch Pro gamepad. That includes the menus, picking perks and even entering your name for the high scores.
 
-The d-pad moves between buttons, A presses, B goes back and Start pauses. With several pads plugged in, the last one you pressed plays.
+Use the D-pad to move about the menus, A to select, B to go back and Start to pause. If you've got several pads plugged in, the last one you used takes control.

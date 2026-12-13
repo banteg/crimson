@@ -141,7 +141,7 @@ function Weapon(props: { id: number }) {
 function WatchLink(props: { run: string; retired?: string | null; compact?: boolean }) {
   return (
     <Show when={!props.retired}>
-      <a class="watch" href={`/play/?watch=${props.run}`} data-native title="Watch the replay in the game">
+      <a class="watch" href={`/play/?watch=${props.run}`} data-native title="Watch replay" aria-label="Watch replay">
         <svg viewBox="0 0 10 10" aria-hidden="true">
           <path d="M2 1l7 4-7 4z" fill="currentColor" />
         </svg>
@@ -233,8 +233,8 @@ function BoardTable(props: { view: BoardView; compact?: boolean }) {
 // How a bot gets onto the bot boards.
 const BotInvite = () => (
   <p class="muted">
-    Computer-controlled and tool-assisted runs, checked under the same <a href={RULES}>rules</a>. Wrote a bot? Set{" "}
-    <code>CRIMSON_PILOT_NAME</code> when the Python port records to put its name on the score list. See <a href={BOTS}>bots</a>.
+    Written a bot? This list is for computer-controlled and tool-assisted games. We check the same <a href={RULES}>rules</a>.
+    Set <code>CRIMSON_PILOT_NAME</code> before recording in Python to give your bot a name. <a href={BOTS}>How to enter a bot</a>
   </p>
 );
 
@@ -283,18 +283,18 @@ function QuestMenu(props: { view: QuestMenuView; current?: string }) {
   );
 }
 
-// The main menu's Play Game item (ui_element_render): the label over the plate, then again additively, at the hover's alpha.
-function PlayGame() {
+// As in the game's main menu, draw each label twice, the second time additively.
+function MenuItem(props: { label: string; image: string; href: string; native?: boolean; wide?: boolean }) {
   return (
-    <a class="menu-item" href="/play/" data-native aria-label="Play Game">
-      <img src="/ui/play-game.png" alt="" />
-      <img src="/ui/play-game.png" alt="" />
+    <a class="menu-item" classList={{ wide: props.wide }} href={props.href} data-native={props.native ? "" : undefined} aria-label={props.label}>
+      <img src={props.image} alt="" />
+      <img src={props.image} alt="" />
     </a>
   );
 }
 
 // A command to type, in the game console's colors; a click copies it.
-function Command(props: { children: string }) {
+function Command(props: { children: string; label?: string }) {
   const [copied, setCopied] = createSignal(false);
   const copy = async () => {
     await navigator.clipboard.writeText(props.children);
@@ -302,9 +302,9 @@ function Command(props: { children: string }) {
     setTimeout(() => setCopied(false), 1200);
   };
   return (
-    <code class="command" classList={{ copied: copied() }} title="Copy" onClick={copy}>
-      {props.children}
-    </code>
+    <button type="button" class="command" classList={{ copied: copied() }} title="Copy" onClick={copy}>
+      {props.label ?? props.children}
+    </button>
   );
 }
 
@@ -316,16 +316,16 @@ async function runPage(id: string, nav: Navigator): Promise<Screen> {
 }
 
 function notFound(): Screen {
-  return { title: "Not found", quest: null, panels: [() => <p>Nothing here.</p>] };
+  return { title: "Not found", quest: null, panels: [() => <p>We couldn't find that page. <a href="/">Back to the main menu</a></p>] };
 }
 
 const NOTICES: Record<string, (provider: string) => string> = {
   linked: (p) => `Linked ${p}.`,
   cancelled: (p) => `${p} sign-in was cancelled.`,
-  failed: (p) => `Linking ${p} failed or expired; try again.`,
-  joined: () => "This game's key joined the account.",
-  switched: () => "This browser signed in to this account in another tab. Check it's the one you meant before linking.",
-  deleted: () => "Your account and its runs are deleted.",
+  failed: (p) => `Could not link ${p}. Please try again.`,
+  joined: () => "Your game now uses this account.",
+  switched: () => "You signed in from another tab. Check the profile name before linking your login.",
+  deleted: () => "Your account has been deleted.",
 };
 
 function notice(url: URL): string | null {
@@ -349,20 +349,36 @@ async function home(): Promise<Screen> {
     quest: null,
     panels: [
       () => (
+        <div class="welcome">
+          <div>
+            <h2>Welcome to Crimsonland!</h2>
+            <p>
+              The object of the game is to stay alive as long as possible. To make things a little more difficult,
+              we have included several thousand monsters.
+            </p>
+            <p>You get 28 weapons and 57 perks. For a two-player game, please supply your own friend.</p>
+            <p>Play in your browser. No installation required!</p>
+          </div>
+          <nav aria-label="Game menu">
+            <MenuItem label="Play Game" image="/ui/play-game.png" href="/play/" native />
+            <MenuItem label="Custom Quests" image="/ui/custom-quests.png" href="/custom" wide />
+          </nav>
+        </div>
+      ),
+      () => (
         <>
-          <p>Fight off hordes of aliens, spiders, lizards and zombies with 28 weapons and 57 perks, across Quests, Rush and Survival.</p>
-          <p>
-            Crimsonland, as it was in 2003, rebuilt from <code>crimsonland.exe</code> with a few dozen of its bugs fixed, and running in your
-            browser. Now with RTX lighting: every shot, beam and explosion lights the wet ground, the creatures and you, casting soft
-            shadows through drifting smoke. Turn it on in Options, in a browser with WebGPU. Send a friend a link to play online co-op,
-            chase internet high scores where every run is a replay you can watch, build your own quests, and play on a gamepad.
-          </p>
-          <PlayGame />
+          <h2>Latest News</h2>
+          <For each={NEWS.slice(0, HOME_NEWS)}>{(post) => <NewsPost post={post} />}</For>
+          <p><a href="/news">News archive</a></p>
         </>
       ),
       () => (
         <>
-          <h2>Survival</h2>
+          <h2>Survival Top 10</h2>
+          <p>
+            Think you can do better? Tick <em>Ranked</em> in the Play Game menu before you start.
+            Click the arrow next to a score to watch the replay.
+          </p>
           <div class="home-boards">
             <div>
               <h3>Humans</h3>
@@ -376,16 +392,7 @@ async function home(): Promise<Screen> {
             </div>
           </div>
           <p>
-            <a href="/survival">High scores</a> · <a href="/quests">Quests</a> · <a href="/custom">Custom quests</a>
-          </p>
-        </>
-      ),
-      () => (
-        <>
-          <h2>News</h2>
-          <For each={NEWS.slice(0, HOME_NEWS)}>{(post) => <NewsPost post={post} />}</For>
-          <p>
-            <a href="/news">All news</a>
+            <a href="/survival">All Survival scores</a> · <a href="/quests">Quest times</a> · <a href="/custom">Custom Quests</a>
           </p>
         </>
       ),
@@ -409,7 +416,18 @@ function NewsPost(props: { post: (typeof NEWS)[number] }) {
 }
 
 // Every post in one panel, as the original's news ran down one column; a panel each would stagger leaving the page.
-const NEWS_SCREEN: Screen = { title: "News", quest: null, panels: [() => <For each={NEWS}>{(post) => <NewsPost post={post} />}</For>] };
+const NEWS_SCREEN: Screen = {
+  title: "News",
+  quest: null,
+  panels: [
+    () => (
+      <>
+        <h2>News Archive</h2>
+        <For each={NEWS}>{(post) => <NewsPost post={post} />}</For>
+      </>
+    ),
+  ],
+};
 
 // Every ranked run on a board together, under its heading; Survival counts the time survived, a quest the time played.
 function BoardTotals(props: { view: BoardView }) {
@@ -476,7 +494,7 @@ function BuildSwitch(props: { path: string; build: Build }) {
 // What a 1.9.8 board holds.
 const BuildNote = (props: { build: Build }) => (
   <Show when={props.build !== DEFAULT_BUILD}>
-    <p class="muted">Runs played under the <a href={RULES_1_9_8}>1.9.8 rules</a>, ranked apart from 1.9.93's.</p>
+    <p class="muted">These scores use the <a href={RULES_1_9_8}>1.9.8 rules</a>. Choose 1.9.93 for the other list.</p>
   </Show>
 );
 
@@ -503,7 +521,7 @@ function BoardSwitch(props: { board: Board; build: Build; at?: number | string }
         <BuildSwitch path={here} build={props.build} />
       </nav>
       <Show when={coop}>
-        <p class="muted">Two-player co-op over the internet, ranked as a pair. Start one with <em>Play co-op</em> on the Play page.</p>
+        <p class="muted">Teams of two rank together. Choose <em>Play co-op</em> on the <a href="/play/" data-native>Play page</a> to invite a friend.</p>
       </Show>
       <BuildNote build={props.build} />
     </>
@@ -637,12 +655,11 @@ async function customQuests(build: Build): Promise<Screen> {
       () => (
         <>
           <h2>Custom Quests</h2>
-          <p class="muted">
-            Player-made levels built with <code>.quest</code> scripts. To publish a level, you have to beat it first, so every quest here comes
-            with a verified completion replay. Write one by hand or feed <a href="/custom/llm.txt" data-native>/custom/llm.txt</a> to an
-            LLM, beat it with <Command>uvx crimsonland@latest quest play my.quest</Command>, and post it with{" "}
-            <Command>uvx crimsonland@latest quest publish my.quest</Command>.
+          <p>
+            Finished all 50 quests? Here are a few more, made by other players. Click a title for the map and high scores,
+            or click <em>Play</em> to try it yourself.
           </p>
+          <p>Every quest here comes with a replay of somebody finishing it. Handy if you think one is impossible!</p>
           <Show when={list.quests.length} fallback={<p class="muted">No custom quests published yet.</p>}>
             <div class="board-table">
               <table>
@@ -687,6 +704,21 @@ async function customQuests(build: Build): Promise<Screen> {
           </Show>
         </>
       ),
+      () => (
+        <>
+          <h3>Make your own quest</h3>
+          <p>
+            <a href="https://docs.astral.sh/uv/getting-started/installation/">Install uv</a> and save your quest as <code>my.quest</code>.
+            See the <a href={`${DOCS}formats/quest-dsl/`}>quest writing guide</a> or give the{" "}
+            <a href="/custom/llm.txt" data-native>plain text reference</a> to an AI.
+          </p>
+          <p>First, play your quest and finish it.</p>
+          <Command>uvx --from 'crimsonland[quests]' crimson quest play my.quest</Command>
+          <p>Then send us your quest and the winning replay.</p>
+          <Command>uvx --from 'crimsonland[quests]' crimson quest publish my.quest</Command>
+          <p class="muted">Click either command to copy it.</p>
+        </>
+      ),
     ],
   };
 }
@@ -723,8 +755,8 @@ async function customQuestPage(id: string, build: Build): Promise<Screen> {
           <QuestRestrictions quest={def} />
           <QuestPreviewSvg quest={def} />
           <p class="buttons">
-            <GameButton label="Play level" href={questPlayPath(detail.id, build)} native />
-            <GameButton label="Watch author's run" href={`/play/?watch=${detail.first_run_id}`} native />
+            <GameButton label="Play quest" href={questPlayPath(detail.id, build)} native />
+            <GameButton label="Watch replay" href={`/play/?watch=${detail.first_run_id}`} native />
           </p>
         </>
       ),
@@ -737,22 +769,22 @@ async function customQuestPage(id: string, build: Build): Promise<Screen> {
         </>
       ),
       ...boardPanels(detail.board, bots.board),
-      ...(detail.source_state === "pending" ? [() => <p class="muted">The recipe is waiting for the compiler to check it against this clear.</p>] : []),
-      ...(detail.source_state === "rejected" ? [() => <p class="muted">The submitted recipe did not reproduce this quest. Its creator can resubmit the source and seed.</p>] : []),
+      ...(detail.source_state === "pending" ? [() => <p class="muted">We're checking that the recipe matches the quest in the replay.</p>] : []),
+      ...(detail.source_state === "rejected" ? [() => <p class="muted">This recipe produced a different quest. The author can send the recipe and seed again.</p>] : []),
       ...(detail.source
         ? [
             () => (
               <>
                 <h3>Recipe (.quest)</h3>
                 <p class="muted">
-                  Construction seed: <code>{detail.seed}</code> · <a href="/custom/llm.txt" data-native>LLM Remix Reference</a>
+                  Construction seed: <code>{detail.seed}</code> · <a href="/custom/llm.txt" data-native>Quest reference (plain text)</a>
                 </p>
                 <pre class="quest-source" tabIndex={0} aria-label="Quest recipe source">
                   <code><For each={questTokens(detail.source!)}>{(token) => token.kind
                     ? <span class={`syntax-${token.kind}`}>{token.text}</span> : token.text}</For></code>
                 </pre>
                 <p>
-                  Click to copy recipe: <Command>{detail.source!}</Command>
+                  <Command label="Copy recipe">{detail.source!}</Command>
                 </p>
               </>
             ),
@@ -778,8 +810,8 @@ function AccountControls(props: { profile: ProfileView; nav: Navigator }) {
       <h2>Your account</h2>
       <Show when={props.profile.account!.providers.length}>
         <p class="muted">
-          Linking shows your handle in place of the name you typed and lets you add another computer's game to this account by signing in with the
-          same login there. See <a href="/privacy">what linking stores</a>.
+          Link a login to show your handle on the high score lists. To add scores from another computer,
+          link the same login there. <a href="/privacy">What we store</a>
         </p>
         <p class="buttons">
           <For each={props.profile.account!.providers}>
@@ -799,8 +831,8 @@ function AccountControls(props: { profile: ProfileView; nav: Navigator }) {
       </p>
       <h3>Delete account</h3>
       <p class="muted">
-        Removes your runs and their replay files, names, links, keys and sessions. A co-op run stays your partner's, showing you as a
-        deleted player. The game keeps its key, so playing ranked again starts a new account.
+        This deletes your runs, replay files, names, links, keys and sessions from the site. Your partner keeps
+        your co-op runs, which list you as a deleted player. The game keeps its key. Playing ranked again starts a new account.
       </p>
       <p>
         <GameButton
@@ -959,7 +991,7 @@ async function moderation(nav: Navigator): Promise<Screen> {
         <>
           <h2>Flagged runs</h2>
           <p class="muted">
-            Human runs whose input signals look like a bot's. A flag never moves a run: mark the account, or set the run's category on its page.
+            These games are on the human lists but have input patterns that resemble bot play. Flags alone leave scores in place. To move them, mark the account or change the category on a run's page.
             See <a href={BOTS}>bots</a>.
           </p>
           <Show when={flags.unmeasured}>
@@ -1041,7 +1073,7 @@ async function moderation(nav: Navigator): Promise<Screen> {
 
 async function playAnalytics(): Promise<Screen> {
   const response = await fetch("/api/analytics");
-  if (!response.ok) return { title: "Gameplay analytics", quest: null, panels: [() => <p>The admin only.</p>] };
+  if (!response.ok) return { title: "Gameplay analytics", quest: null, panels: [() => <p>Administrators only.</p>] };
   const { days, coop } = await response.json() as PlayAnalyticsView;
   const daily = days.filter((row) => row.mode === "all");
   const byMode = new Map<string, { mode: string; runs: number; seconds: number }>();
@@ -1086,13 +1118,15 @@ function GameplayAnalyticsPreference() {
       }} /> Send anonymous gameplay counts</label>
     <Show when={preference().forced}><p>Your browser's Do Not Track or Global Privacy Control preference disables gameplay counts.</p></Show>
     <Show when={!preference().available || failed()}><p>Browser storage is unavailable, so this preference could not be saved.</p></Show>
-    <p>This choice applies to gameplay counters in this browser. It does not change Cloudflare Web Analytics. Turning it off stops future gameplay reports and removes an earlier day's token; today's stays only so turning it back on today does not count this browser again. Existing aggregate counts remain.</p>
+    <p>This setting only affects gameplay counts in this browser. Cloudflare Web Analytics and existing totals stay the same.
+      Turning it off stops future reports and clears any token from an earlier day. We keep today's token to avoid counting this
+      browser twice if you switch reports back on today.</p>
   </>;
 }
 
 const SIGN_IN = () => (
   <p>
-    To open your profile, launch the game and press <em>Profile</em> in the Play Game menu.
+    To sign in, <a href="/play/" data-native>start the game</a> and press <em>Profile</em> in the Play Game menu.
   </p>
 );
 
@@ -1145,7 +1179,7 @@ async function login(token: string, nav: Navigator): Promise<Screen> {
 
 async function join(token: string, nav: Navigator): Promise<Screen> {
   const response = await fetch(`/api/join/${token}`);
-  if (!response.ok) return { title: "Join account", quest: null, panels: [response.status === 401 ? SIGN_IN : () => <p>That request expired; link again to join the accounts.</p>] };
+  if (!response.ok) return { title: "Join account", quest: null, panels: [response.status === 401 ? SIGN_IN : () => <p>That request expired. Link your login again to join the accounts.</p>] };
   const view = (await response.json()) as JoinView;
   const confirmJoin = async () => {
     const result = await post<{ account: number }>("/api/join", { token, account: view.source.id });
@@ -1163,14 +1197,13 @@ async function join(token: string, nav: Navigator): Promise<Screen> {
             <PlayerName player={view.destination} /> <span class="muted">· {view.destination.fingerprint} · {quantity(view.destination_runs, "run")}</span>
           </p>
           <p>
-            This browser is signed in as <PlayerName player={view.source} />. Joining merges this profile's{" "}
-            {view.moving.keys === 1 ? "key" : `${view.moving.keys} keys`}, {quantity(view.moving.runs, "run")} and{" "}
-            {quantity(view.moving.names, "name")} into the profile above and removes this profile, and from then on{" "}
-            {view.moving.keys === 1 ? "that key signs" : "those keys sign"} in to the profile above.
+            You're signed in as <PlayerName player={view.source} />. Joining moves {quantity(view.moving.keys, "key")},{" "}
+            {quantity(view.moving.runs, "run")} and {quantity(view.moving.names, "name")} to the profile above.
+            We'll remove your current profile. From then on, your game will sign in to the profile above.
           </p>
           <p>
-            Join only if you played as <PlayerName player={view.source} tag={false} /> yourself. If you don't recognise it, someone signed
-            this browser in to their profile: cancel and sign out.
+            Only join if you played as <PlayerName player={view.source} tag={false} /> yourself.
+            If you don't recognise that profile, cancel and sign out.
           </p>
           <p class="buttons">
             <GameButton label={`Join ${playerLabel(view.destination)}`} onClick={confirmJoin} />
@@ -1188,93 +1221,106 @@ const ABOUT: Screen = {
   panels: [
     () => (
       <>
-        <h2>About</h2>
+        <h2>About Crimsonland</h2>
         <p>
-          Crimsonland was one of my favourite games as a kid. It came out in 2003, and over the years it got harder and harder to run, so I{" "}
-          <a href="https://banteg.xyz/posts/crimsonland/">brought it back</a>.
+          Crimsonland was one of my favourite games as a kid. As the years went by it got harder to get the old game running.
+          I still had <code>crimsonland.exe</code>, though. <a href="https://banteg.xyz/posts/crimsonland/">Here's what happened next.</a>
         </p>
         <p>
-          I reverse engineered the original game back into C/C++ source that compiles to the same machine code as the original .exe. That
-          source is what you <a href="/play/" data-native>play in your browser</a>. It plays exactly like you remember, the same weapons,
-          perks and quests, because it <em>is</em> the same code. On top of that it adds two-player co-op over the internet, modern gamepads
-          and an online leaderboard. Your saves are kept in your browser, and the original art and sound are used with permission from 10tons.
-        </p>
-      </>
-    ),
-    () => (
-      <>
-        <h3>Co-op online</h3>
-        <p>
-          In 2003, co-op meant two players at one keyboard. Here you can play from two computers: press <em>Play co-op</em> on the{" "}
-          <a href="/play/" data-native>Play page</a>, send your friend the invite link, and the game starts when they press <em>Join</em>.
-        </p>
-        <p>
-          You're one team in the same arena: shared experience, level and perks, with your own gun and health each. Survival and the quests
-          rank co-op runs as a pair on their own high score lists, and both of you sign the replay.
+          We worked backwards from Crimsonland Classic 1.9.93 to C and C++ source code. Compile the game and engine with Visual C++ 6
+          and you get the original machine instructions back. We used that source to make the{" "}
+          <a href="/play/" data-native>browser version</a>, with a few <a href={BUGS}>bug fixes</a> and some new toys.
+          Thanks to 10tons for letting us use the original graphics and sound!
         </p>
       </>
     ),
     () => (
       <>
-        <h3>Internet scores</h3>
+        <h3>How do I play?</h3>
         <p>
-          Tick <em>Ranked</em> in the Play Game menu and play Survival or a quest to the end. Enter your name when the game asks{" "}
-          <em>"State your name, trooper!"</em>, and it uploads your run (or saves it for the next time you're online).
+          Click <a href="/play/" data-native>Play Game</a>. The first time you play, your browser downloads the game files.
+          Use the keyboard and mouse or plug in a gamepad. On a phone you'll need the gamepad.
         </p>
         <p>
-          Survival ranks by experience and quests by final time, which takes 50 ms off per remaining HP and 1 second per unpicked perk.
-          Hardcore and 2-player co-op have their own lists. Tick <em>1.9.8</em> as well and the run plays by the{" "}
-          <a href={RULES_1_9_8}>1.9.8 rules</a> and ranks on 1.9.8's own lists. Only your best run on each list counts.
+          Start with <em>Quests</em> to unlock weapons and perks. In <em>Survival</em> you're after experience points.
+          In <em>Rush</em> you're after a few more seconds.
         </p>
         <p>
-          Every score comes with a recording of the run. The server replays it using the same recovered game code and checks that the
-          result matches. Bots can produce valid replays too, so verification confirms the score, not whether a human played.
+          Have a fast computer? Try <em>RTX lighting</em> in Options and see what an Ion beam does to a screenful of smoke.
+          You'll need a browser with WebGPU.
+        </p>
+        <h3>Can two people play?</h3>
+        <p>
+          Yes, and you can have a keyboard each. Choose <em>Play co-op</em> on the <a href="/play/" data-native>Play page</a>.
+          Send the invitation link to a friend and have them press <em>Join</em>.
         </p>
         <p>
-          Ranked runs on each list use the same starting conditions: a standard progression profile and documented fixes for{" "}
-          <a href={BUGS}>bugs in the original game</a>.
-        </p>
-        <p>
-          Bots are welcome too. Every board has a separate list for computer-controlled runs: a bot declares itself in its replay and lists
-          under its own name, and moderators move undeclared bots there. See <a href={BOTS}>bots</a>.
-        </p>
-      </>
-    ),
-    () => (
-      <>
-        <h3>Replays</h3>
-        <p>
-          Every run on the high score lists plays back right here: press <em>Watch</em> and the game replays it from the first tick. While
-          you watch, <em>Share from here</em> copies a link that starts at that moment, and a shared run plays inside posts on X. A run's
-          page maps the arena as the run left it, with each player's trail, and charts experience, frags per minute and the weapons and
-          bonuses over time.
-        </p>
-        <p>
-          To check a run yourself, <em>Download replay</em> on its page saves the <code>.crd</code> file, which{" "}
-          <Command>uvx crimsonland@latest replay verify run.crd</Command> plays back and checks offline.
+          You share experience, levels and perks. Each of you has your own weapon and health.
+          You both sign the replay and your names go on the <a href="/survival/coop">two-player list</a> together.
         </p>
       </>
     ),
     () => (
       <>
-        <h3>Trooper account</h3>
+        <h3>How do I get on the Internet high score list?</h3>
         <p>
-          You don't need to register. The game generates a keypair on first launch, and that keypair is your account. You show up under
-          the name from your latest run, and <em>Profile</em> in the Play Game menu lists every name you've used.
+          Tick <em>Ranked</em> in the Play Game menu. Play Survival or finish a quest. When you see{" "}
+          <em>"State your name, trooper!"</em> enter your name. The game sends your replay when you close the results screen.
+          If you're offline it'll wait until you're back online.
         </p>
         <p>
-          Link GitHub, Discord, X or Twitch to show your handle on the high score lists, and to keep your scores together when you play on another
-          computer or clear your browser's storage.
+          In <a href="/survival">Survival</a> the highest experience score wins. In <a href="/quests">Quests</a> the fastest time wins.
+          We take 50 milliseconds off for each hit point left and one second for each unused perk. Only your best result on each list counts.
+        </p>
+        <p>
+          Everybody on a list starts with the same unlocks. Hardcore and two-player games have separate lists.
+          Tick <em>1.9.8</em> to play under the <a href={RULES_1_9_8}>August 2003 rules</a> and compete on those lists.
+        </p>
+        <p>
+          The server plays each replay to check the score. A replay alone can't tell us who was at the keyboard.
+          If you've written a <a href={BOTS}>bot</a>, please enter it on the bot lists. See the <a href={RULES}>ranked rules</a>.
         </p>
       </>
     ),
     () => (
       <>
-        <h3>Other ports and docs</h3>
+        <h3>Can I see how they did it?</h3>
         <p>
-          There's also a Python port and a native desktop build, both on <a href="https://github.com/banteg/crimson">GitHub</a>. The{" "}
-          <a href={DOCS}>docs</a> describe how the game actually works, from the real numbers behind every perk and weapon rather than the
-          in-game descriptions, to how the whole thing was rebuilt.
+          Click <em>Watch</em> beside a score. Found a particularly narrow escape? Click <em>Share from here</em> to copy a link
+          starting at that very moment. You can also play the replay inside a post on X.
+        </p>
+        <p>
+          Click the score to see the tracks each player left behind, experience, frags per minute, weapons and bonuses.
+          To check the score yourself, use <em>Download replay</em> and run{" "}
+          <Command>uvx crimsonland@latest replay verify run.crd</Command> with the name of the file you saved.
+        </p>
+      </>
+    ),
+    () => (
+      <>
+        <h3>Do I have to register?</h3>
+        <p>
+          No. Your game makes a key the first time you play. Press <em>Profile</em> in the Play Game menu to see your scores
+          and all the names you've used. We show your latest name unless you link an account.
+        </p>
+        <p>
+          Link GitHub, Discord, X or Twitch to use your handle on the lists. Link the same login on another computer
+          to keep your scores together.
+        </p>
+        <h3>Where are my saved games?</h3>
+        <p>
+          Your browser keeps your progress on this computer. Before clearing your browser data or moving to another computer,
+          open <em>Backups and recordings</em> on the Play page and choose <em>Download backup</em>.
+          Your high score key has its own separate backup under <em>Leaderboard identity key</em>. Keep it private.
+        </p>
+      </>
+    ),
+    () => (
+      <>
+        <h3>Where can I get the source?</h3>
+        <p>
+          The <a href="https://github.com/banteg/crimson">source code</a> includes the browser game, a desktop version and a Python port.
+          For the figures behind the weapons and perks, or a long read about how it all works, try the <a href={DOCS}>game guide</a>.
         </p>
       </>
     ),
@@ -1288,12 +1334,11 @@ const PRIVACY: Screen = {
     () => (
       <>
         <h2>Privacy</h2>
-        <p>crimson.land runs the online leaderboard of the Crimsonland port. This is everything it keeps.</p>
+        <p>Here's what crimson.land keeps when you play, enter a high score or link an account.</p>
         <h3>What we store</h3>
         <ul>
           <li>
-            <em>Your game's public key</em> and a four-character fingerprint of it. The game makes the key on its first launch; the private
-            half never leaves your computer.
+            <em>Your game's public key</em> and a four-character fingerprint of it. Your game creates a pair of keys the first time you play. The private key stays on your computer.
           </li>
           <li>
             <em>Each ranked run you upload:</em> the replay file, the name you typed for it, its result and score, the game version, the
@@ -1314,23 +1359,26 @@ const PRIVACY: Screen = {
         </ul>
         <h3>What is public</h3>
         <p>
-          Boards, profiles and replays: your names, key fingerprint, linked handles and avatars, run results, and the replay files, which
-          anyone can download. A replay file carries the name you typed for its run, so a name a moderator hides still shows in the file.
+          Anyone can see your names, key fingerprint, linked handles and avatars, and game results on the high score lists and profiles.
+          Anyone can download a ranked replay. It includes the name you typed for that game, even if a moderator hides the name on the site.
         </p>
-        <h3>Where it lives</h3>
+        <h3>Where we store your data</h3>
         <p>
           Cloudflare hosts the site and stores the data (Workers, D1 for the database, R2 for replay files). Cloudflare handles the service's
           request logs, including IP addresses, and keeps them for up to seven days under{" "}
           <a href="https://www.cloudflare.com/privacypolicy/">its privacy policy</a>. We do not store IP addresses ourselves or use ads.
           Profile pages load linked avatars straight from GitHub, Discord, X or Twitch.
         </p>
-        <h3>How long, and deleting it</h3>
+        <h3>How long we keep your data</h3>
         <p>
-          Everything above stays until you delete your account; expired sessions, links and challenges are removed. Your profile's{" "}
-          <em>Delete account</em> button removes your runs and their replay files, names, links, keys and sessions at once. A co-op run
-          stays your partner's and shows you as a deleted player: until its last such run is gone, your account remains as a bare record
-          with no name, key or link, only a number that keeps your partner's teams apart and any moderation decision on it.{" "}
-          <em>Unlink</em> removes a linked account. Signing in again from the game starts a new account. For anything else,{" "}
+          We remove expired sessions, sign-in links and challenges. We keep your account data until you delete your account.
+          Use <em>Unlink</em> to remove a linked login. Choose <em>Delete account</em> on your profile to remove your runs,
+          replay files, names, links, keys and sessions at once. Signing in again from the game starts a new account.
+        </p>
+        <p>
+          Your partner keeps your co-op runs. They show you as a deleted player. Until the last of those runs is gone,
+          we keep only a number to tell your partner's teams apart and any moderation decisions on your account.
+          We remove your name, keys and links. For anything else,{" "}
           <a href="https://github.com/banteg/crimson/issues">open an issue</a>.
         </p>
         <h3>Site analytics</h3>
@@ -1369,14 +1417,16 @@ const TERMS: Screen = {
         <h2>Terms</h2>
         <ul>
           <li>
-            crimson.land is a free, unofficial fan leaderboard for an open-source port of Crimsonland. It is not affiliated with 10tons, who
-            own Crimsonland and its assets; the port distributes the assets with their permission.
+            crimson.land hosts free, unofficial high score lists for an open-source port of Crimsonland. We have no affiliation with
+            10tons. They own Crimsonland and its assets and have given permission to distribute the assets with the port.
           </li>
           <li>
-            Upload runs you played yourself, or runs your own program played. A run a program played, in whole or in part, belongs on the bot
-            boards: declare it in the replay, or moderators move it there. Runs other people played, runs that exploit a flaw in the verifier,
-            and names that impersonate someone are not allowed. The <a href={RULES}>ranked rules</a> say which runs rank, and{" "}
-            <a href={BOTS}>bots</a> how bot runs are told apart.
+            Only upload games you or your own program played. If a program played any part of a game, declare it in the replay.
+            Those games belong on the bot lists. Moderators move undeclared bot runs there. See the{" "}
+            <a href={RULES}>ranked rules</a> and the <a href={BOTS}>guide to bot entries</a>.
+          </li>
+          <li>
+            Do not submit someone else's game, exploit a flaw in the replay verifier or use a name that impersonates another person.
           </li>
           <li>Uploading a run lets us store and show it and lets anyone download its replay.</li>
           <li>We may hide or remove runs, names and accounts, move runs and accounts to the bot boards, and ban keys, when these terms are broken.</li>

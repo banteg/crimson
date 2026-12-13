@@ -1,6 +1,6 @@
-"""Write the site's game art to service/public/ui/ from crimson.paq: the sign, the menu panel's frame and wires, the
-button plates, the main menu's Play Game item, the quest screen's label, stage icons and checkboxes, the terrain textures the browser stamps the ground with, and the particles and corpses a run's ground bakes in. The files are generated, not checked in;
-`npm run deploy` writes them first.
+"""Write the site's game art to service/public/ui/ from crimson.paq and the game's Custom Quests label.
+This includes the sign, panels, buttons, stage icons, checkboxes, terrain and decals.
+`npm run deploy` generates the files before building the site.
 
 Run from the repository root: uv run python service/scripts/assets.py [--assets artifacts/assets]
 """
@@ -16,7 +16,8 @@ from PIL import Image
 from grim.assets import _select_texture_asset, load_paq_entries
 from grim.jaz import decode_jaz_bytes
 
-OUT = Path(__file__).resolve().parents[1] / "public" / "ui"
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "service/public/ui"
 # ui_menuPanel.tga: the frame and its black screen, right of the wire connector, and the connector itself.
 PANEL_FRAME = (178, 14, 500, 248)
 PANEL_WIRES = (0, 30, 192, 80)
@@ -50,6 +51,8 @@ def main() -> None:
         "check-off.png": image("ui/ui_checkOff.jaz"),
         "menu-item.png": image("ui/ui_menuItem.jaz").crop(MENU_ITEM),
         "play-game.png": image("ui/ui_itemTexts.jaz").crop(PLAY_GAME_LABEL),
+        # Reuse the wide label generated for the game by scripts/generate_menu_buttons.py.
+        "custom-quests.png": Image.open(ROOT / "crimson-core/game/assets/custom-quests.tga"),
         # Terrain textures by the game's slot number (src/crimson/terrain_slots.py): base, then overlay, per quest stage.
         **{f"ter{2 * q + layer}.png": image(f"ter/ter_q{q + 1}_{'base' if layer == 0 else 'tex1'}.jaz") for q in range(4) for layer in (0, 1)},
         **{f"stage{n}.png": image(f"ui/ui_num{n}.jaz") for n in range(1, 6)},

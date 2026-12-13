@@ -1,5 +1,5 @@
-# Every Roll of the Dice
+# A matter of luck
 
-Crimsonland rolls a lot of dice: where a monster spawns, which perks you get offered, whether a bonus drops. Every one of those rolls in the port is now traced back to the exact spot in the original game that makes it, in the same order.
+Which side will the spiders come from? Will you get a bonus? And where's that perk you always get when you don't need it?
 
-So when a run plays out differently from the original, that's a bug, never bad luck. Sorry, no more blaming the dice.
+We've tracked down every place the original game draws a random number. The Python version now draws the same numbers in the same order. Play back the same moves from the same starting seed and you should get exactly the same luck, good or bad.
