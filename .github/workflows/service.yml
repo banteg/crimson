@@ -12,7 +12,8 @@ env:
 jobs:
   service:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A cold cache requires downloading and verifying the full ranked history after the service tests.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - name: Download the shared verifier
