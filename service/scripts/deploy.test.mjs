@@ -159,6 +159,7 @@ test("production smoke rejects another release, HTML instead of game files and m
     return new Response("ok");
   };
   await smoke(artifacts, "https://example.test", sha, responseFor);
+  const once = { timeoutMs: 0 };
   for (const [body, error] of [
     ['<title>crimson.land</title><div id="app"></div>', /wrong game page/],
     [gamePage("1.0.2"), /wrong game page/],
@@ -166,17 +167,27 @@ test("production smoke rejects another release, HTML instead of game files and m
     [gamePage("1.4.0").replace("index.js", "site.js"), /missing game loader/],
   ]) {
     await assert.rejects(smoke(artifacts, "https://example.test", sha, (url) =>
-      new URL(url).pathname === "/play/1.4.0/" ? new Response(body) : responseFor(url)), error);
+      new URL(url).pathname === "/play/1.4.0/" ? new Response(body) : responseFor(url), once), error);
   }
-  await assert.rejects(smoke(artifacts, "https://example.test", "b".repeat(40), responseFor, { timeoutMs: 0 }), /another release/);
+  await assert.rejects(smoke(artifacts, "https://example.test", "b".repeat(40), responseFor, once), /another release/);
   await assert.rejects(smoke(artifacts, "https://example.test", sha, (url) =>
-    new URL(url).pathname.endsWith(".wasm") ? new Response(wasm.slice(0, 4)) : responseFor(url)), /different index.wasm bytes/);
+    new URL(url).pathname.endsWith(".wasm") ? new Response(wasm.slice(0, 4)) : responseFor(url), once), /different index.wasm bytes/);
   for (const path of ["/play/index.js", "/play/index.wasm", "/play/game/music.paq", "/play/1.4.0/index.data"]) {
     await assert.rejects(smoke(artifacts, "https://example.test", sha, (url) => {
       if (new URL(url).pathname === path) return new Response("<html>", { status: path.endsWith(".paq") ? 404 : 200 });
       return responseFor(url);
-    }));
+    }, once));
   }
+  // Some servers still answer with the previous release after others have the new one.
+  let time = 0, stale = 0;
+  const polling = { timeoutMs: 6000, intervalMs: 2000, now: () => time, pause: async (ms) => { time += ms; } };
+  const previous = (count) => (url) =>
+    new URL(url).pathname === "/play/1.4.0/" && stale++ < count ? new Response("<title>crimson.land</title>") : responseFor(url);
+  await smoke(artifacts, "https://example.test", sha, previous(2), polling);
+  assert.equal(time, 4000);
+  time = stale = 0;
+  await assert.rejects(smoke(artifacts, "https://example.test", sha, previous(Infinity), polling), /\/play\/1\.4\.0\/: wrong game page/);
+  assert.equal(time, 6000);
 });
 
 
