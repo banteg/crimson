@@ -146,9 +146,12 @@ test("production smoke rejects another release, HTML instead of game files and m
     for (const name of ["index.js", "index.wasm"]) artifacts[`${version}/${name}`] = artifacts[name];
     artifacts[`${version}/index.data`] = createHash("sha256").update("assets").digest("hex");
   }
+  const gamePage = (version) => `<title>Crimsonland ${version} · crimson.land</title><canvas id=canvas></canvas><script async src=index.js></script>`;
   const responseFor = (url) => {
     const path = new URL(url).pathname;
     if (path === "/deployment.txt") return new Response(sha);
+    const edition = FREEWARE.find((version) => path === `/play/${version}/`);
+    if (edition) return new Response(gamePage(edition));
     if (path.startsWith("/api/")) return Response.json({ board: "survival" });
     if (path.endsWith(".wasm")) return new Response(wasm);
     if (path.endsWith(".data")) return new Response("assets");
@@ -156,6 +159,15 @@ test("production smoke rejects another release, HTML instead of game files and m
     return new Response("ok");
   };
   await smoke(artifacts, "https://example.test", sha, responseFor);
+  for (const [body, error] of [
+    ['<title>crimson.land</title><div id="app"></div>', /wrong game page/],
+    [gamePage("1.0.2"), /wrong game page/],
+    [gamePage("1.4.0").replace("id=canvas", "id=app"), /missing game canvas/],
+    [gamePage("1.4.0").replace("index.js", "site.js"), /missing game loader/],
+  ]) {
+    await assert.rejects(smoke(artifacts, "https://example.test", sha, (url) =>
+      new URL(url).pathname === "/play/1.4.0/" ? new Response(body) : responseFor(url)), error);
+  }
   await assert.rejects(smoke(artifacts, "https://example.test", "b".repeat(40), responseFor, { timeoutMs: 0 }), /another release/);
   await assert.rejects(smoke(artifacts, "https://example.test", sha, (url) =>
     new URL(url).pathname.endsWith(".wasm") ? new Response(wasm.slice(0, 4)) : responseFor(url)), /different index.wasm bytes/);

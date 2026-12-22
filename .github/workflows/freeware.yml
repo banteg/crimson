@@ -40,6 +40,9 @@ jobs:
         if: steps.pages.outputs.cache-hit != 'true'
         with:
           node-version: "24"
+      - name: Check save handoff and load failures
+        if: steps.pages.outputs.cache-hit != 'true'
+        run: node --test crimson-core/freeware/shell.test.mjs
       - name: Install FFmpeg
         if: steps.pages.outputs.cache-hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg

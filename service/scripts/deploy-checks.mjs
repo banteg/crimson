@@ -121,6 +121,14 @@ export async function smoke(artifacts, origin = "https://crimson.land", sha = pr
     const head = path.endsWith(".paq");
     const response = await request(`${origin}${path}`, { method: head ? "HEAD" : "GET", headers: { "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(30000) });
     assert.equal(response.status, 200, `${path}: HTTP ${response.status}`);
+    // The Worker rewrites the head and returns the site shell with HTTP 200 for unknown routes.
+    const edition = FREEWARE.find((version) => path === `/play/${version}/`);
+    if (edition) {
+      const html = await response.text();
+      assert.ok(html.includes(`<title>Crimsonland ${edition} · crimson.land</title>`), `${path}: wrong game page`);
+      assert.match(html, /<canvas\b[^>]*\bid=["']?canvas["']?(?=[\s>])/, `${path}: missing game canvas`);
+      assert.match(html, /<script\b[^>]*\bsrc=["']?index\.js["']?(?=[\s>])/, `${path}: missing game loader`);
+    }
     if (path.endsWith(".js")) assert.match(response.headers.get("content-type") || "", /javascript/, "Game JS is not JavaScript");
     if (path.startsWith("/api/")) assert.ok((await response.json()).board, "Leaderboard did not return board JSON");
     if (/\.(?:wasm|js|data)$/.test(path)) {

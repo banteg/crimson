@@ -44,7 +44,7 @@
     <button type="button" class="button wide" onclick="location.reload()"><span>Play again</span></button>
     <a class="button wide" href="/versions"><span>Other versions</span></a>
   </div>
-  <p>Move with WASD, aim with the mouse and hold the left button to fire. High scores stay in this browser.</p>
+  <p>Move with WASD, aim with the mouse and hold the left button to fire. <span id="scores">High scores stay in this browser.</span></p>
   <p id="touch" hidden>You'll need a keyboard and mouse for this one.</p>
 </div>
 <a id="home" class="corner shown" href="/versions" title="Versions" aria-label="Back to versions">
@@ -88,48 +88,87 @@
   addEventListener("blur", () => (control = false));
   addEventListener("beforeunload", (event) => running && control && event.preventDefault());
 
+  function finish(message) {
+    running = false;
+    if (document.fullscreenElement) document.exitFullscreen();
+    cover.hidden = false;
+    fullscreen.hidden = true;
+    home.classList.add("shown");
+    element("progress").hidden = true;
+    element("ready").hidden = true;
+    element("again").hidden = false;
+    say(message);
+  }
+
+  // Emscripten aborts on a failed wasm load. The script itself and the preload
+  // promise for index.data fail separately, before the runtime is ready.
+  const loading = new AbortController();
+  function loadFailed() {
+    loading.abort();
+    finish("The game could not load. Please try again.");
+  }
+  addEventListener("error", (event) => {
+    if (event.target instanceof HTMLScriptElement) loadFailed();
+  }, { capture: true, signal: loading.signal });
+  addEventListener("unhandledrejection", loadFailed, { signal: loading.signal });
+
+  function ready() {
+    say("");
+    element("ready").hidden = false;
+    element("play").focus();
+  }
+
+  // IDBFS replaces the whole directory. Read it only after the previous tab
+  // has finished writing, and keep this edition's lock through the last save.
+  let release;
+  async function ownSaves() {
+    say("Loading high scores…");
+    const { FS, IDBFS } = Module;
+    const root = FS.mount(IDBFS, { autoPersist: true }, SAVES);
+    await new Promise((resolve, reject) => FS.syncfs(true, (error) => error ? reject(error) : resolve()));
+    await new Promise((resolve) => {
+      release = resolve;
+      ready();
+    });
+    // Auto-persist batches writes on a timer, including writes in the last frame.
+    if (root.mount.idbPersistState) {
+      await new Promise((resolve) => {
+        IDBFS.onAutoPersistStateChanged = (busy) => { if (!busy) resolve(); };
+      });
+    }
+  }
+
   var Module = {
     canvas,
     // The game starts on Play: the browser lets it make sound only after a click.
     noInitialRun: true,
-    preRun: [() => {
-      const { FS, IDBFS } = Module;
-      FS.mkdir(SAVES);
-      FS.mount(IDBFS, { autoPersist: true }, SAVES);
-      Module.addRunDependency("saves");
-      FS.syncfs(true, (error) => {
-        if (error) console.warn("Score storage unavailable", error);
-        Module.removeRunDependency("saves");
-      });
-    }],
     setStatus: (text) => {
       const [, loaded, total] = /\((\d+)\/(\d+)\)/.exec(text) ?? [];
       if (total) element("progress").firstElementChild.style.width = `${(100 * loaded) / total}%`;
     },
     onRuntimeInitialized: () => {
-      say("");
+      if (loading.signal.aborted) return;
+      loading.abort();
       element("progress").hidden = true;
-      element("ready").hidden = false;
-      element("play").focus();
+      Module.FS.mkdir(SAVES);
+      if (!navigator.locks) {
+        element("scores").textContent = "This browser can't keep high scores after you leave.";
+        return ready();
+      }
+      say("Waiting for another tab. Close it or quit this version there to play here.");
+      navigator.locks.request("crimson" + SAVES, ownSaves).catch((error) => {
+        console.warn("Score storage unavailable", error);
+        finish("Could not load your high scores. Please try again.");
+      });
     },
     onAbort: () => {
-      running = false;
-      cover.hidden = false;
-      element("progress").hidden = true;
-      element("ready").hidden = true;
-      element("again").hidden = false;
-      say("The game could not load. Please try again.");
+      release?.();
+      loadFailed();
     },
     // End. on the title menu (freeware/client.cpp).
     ended: () => {
-      running = false;
-      if (document.fullscreenElement) document.exitFullscreen();
-      cover.hidden = false;
-      fullscreen.hidden = true;
-      home.classList.add("shown");
-      element("ready").hidden = true;
-      element("again").hidden = false;
-      say("Thanks for playing!");
+      release?.();
+      finish("Thanks for playing!");
     },
   };
   element("play").onclick = () => {
