@@ -5,6 +5,9 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { FILES, FREEWARE } from "./freeware.mjs";
+
+const FREEWARE_FILES = FREEWARE.flatMap((version) => FILES.map((name) => `play/${version}/${name}`));
 
 export function requireMigrations(local, remote) {
   assert.ok(Array.isArray(remote) && remote.length === 1 && remote[0].success === true, "Invalid migration query result");
@@ -63,7 +66,7 @@ function releaseFiles() {
 }
 
 export function packageManifest() {
-  for (const path of ["dist/index.html", "dist/play/index.html", "dist/play/index.js", "dist/play/index.wasm", "dist/ui/small.ttf", "dist/ui/small.woff2", "release-worker/index.js"]) {
+  for (const path of ["dist/index.html", "dist/play/index.html", "dist/play/index.js", "dist/play/index.wasm", "dist/ui/small.ttf", "dist/ui/small.woff2", "release-worker/index.js", ...FREEWARE_FILES.map((path) => `dist/${path}`)]) {
     assert.ok(statSync(path).size > 0, `Missing or empty deployment file: ${path}`);
   }
   const release = JSON.parse(readFileSync("../release.json", "utf8"));
@@ -113,13 +116,14 @@ export async function waitForRelease(origin, sha, request = fetch, {
 
 export async function smoke(artifacts, origin = "https://crimson.land", sha = process.env.GITHUB_SHA, request = fetch, polling = {}) {
   await waitForRelease(origin, sha, request, polling);
-  for (const path of ["/", "/api/survival", "/play/", "/play/index.js", "/play/index.wasm", "/play/game/crimson.paq", "/play/game/sfx.paq", "/play/game/music.paq"]) {
+  for (const path of ["/", "/api/survival", "/play/", "/play/index.js", "/play/index.wasm", "/play/game/crimson.paq", "/play/game/sfx.paq", "/play/game/music.paq",
+    ...FREEWARE_FILES.map((file) => `/${file.replace(/index\.html$/, "")}`)]) {
     const head = path.endsWith(".paq");
     const response = await request(`${origin}${path}`, { method: head ? "HEAD" : "GET", headers: { "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(30000) });
     assert.equal(response.status, 200, `${path}: HTTP ${response.status}`);
     if (path.endsWith(".js")) assert.match(response.headers.get("content-type") || "", /javascript/, "Game JS is not JavaScript");
     if (path.startsWith("/api/")) assert.ok((await response.json()).board, "Leaderboard did not return board JSON");
-    if (path.endsWith(".wasm") || path.endsWith(".js")) {
+    if (/\.(?:wasm|js|data)$/.test(path)) {
       const name = path.slice("/play/".length);
       const digest = createHash("sha256").update(new Uint8Array(await response.arrayBuffer())).digest("hex");
       assert.equal(digest, artifacts[name], `Production serves different ${name} bytes than the tested package`);
@@ -136,7 +140,11 @@ async function main() {
       const remote = JSON.parse(execFileSync("npx", ["--no-install", "wrangler", "d1", "execute", "crimson-land", "--remote", "--json", "--command", "SELECT name FROM d1_migrations ORDER BY id"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
       return requireMigrations(readdirSync("migrations").filter((name) => name.endsWith(".sql")), remote);
     }
-    case "smoke": return smoke(JSON.parse(readFileSync("../release.json", "utf8")).builds.client.artifacts);
+    case "smoke": {
+      const { builds: { client }, files } = JSON.parse(readFileSync("../release.json", "utf8"));
+      const freeware = Object.fromEntries(FREEWARE_FILES.map((file) => [file.slice("play/".length), files[`dist/${file}`]]));
+      return smoke({ ...client.artifacts, ...freeware });
+    }
     default: throw Error("Expected package, verify, migrations or smoke");
   }
 }

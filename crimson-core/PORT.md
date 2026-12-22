@@ -814,4 +814,5 @@ the site's font and game buttons (`service/public/game.css`).
 crimson.land serves the page at [`/play/`](https://crimson.land/play/): the
 site's Worker answers `/play/game/<file>` from the asset bucket, same-origin,
 for the three distributed files only ([`service/src/index.ts`](../service/src/index.ts)),
-and `npm run play` in `service` stages the packaged web build for deploy.
+and `npm run play` in `service` stages the packaged web build for deploy. `npm run freeware`
+then stages the 2002 freeware pages, which `npm run play` clears.

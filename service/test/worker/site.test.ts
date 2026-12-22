@@ -63,6 +63,7 @@ describe("site", () => {
       ["/", "crimson.land"],
       ["/quests/1.1", `1.1: ${questTitles["1.1"]} · crimson.land`],
       ["/about", "About · crimson.land"],
+      ["/versions", "Versions · crimson.land"],
       // A board's page for 1.9.8's boards names that build.
       ["/survival?build=1.9.8", "Survival · 1.9.8 · crimson.land"],
       ["/quests/hardcore/2.3?build=1.9.8", `2.3: ${questTitles["2.3"]} · hardcore · 1.9.8 · crimson.land`],
@@ -87,6 +88,14 @@ describe("site", () => {
     expect((await call("/play/game/crimson.paq")).status).toBe(404);
     const play = await call("/play?assets=/elsewhere/");
     expect([play.status, play.headers.get("location")]).toEqual([301, `${ORIGIN}/play/?assets=/elsewhere/`]);
+  });
+
+  it("a freeware game's page is its folder, whose assets are files", async () => {
+    const page = await call("/play/1.4.0?from=post");
+    expect([page.status, page.headers.get("location")]).toEqual([301, `${ORIGIN}/play/1.4.0/`]);
+    expect((await call("/play/9.9.9")).status).toBe(200);
+    // A missing asset is an error, not the site's page.
+    expect((await call("/play/9.9.9/index.data")).status).toBe(404);
   });
 
   it("the site answers only over HTTPS, except plain-HTTP localhost for wrangler dev", async () => {

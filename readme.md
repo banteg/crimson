@@ -29,7 +29,7 @@ Its [player guide](pypi.md) covers controls, options and commands.
 
 The [feature matrix](https://crimson.banteg.xyz/rewrite/feature-matrix/) compares the three. The original Crimsonland Classic assets are distributed with permission from 10tons, and every client downloads them on first launch.
 
-The freeware builds ([1.4.0](crimson-core/PORT.md#freeware-140), [1.3.0 and 1.0.2](crimson-core/PORT.md#freeware-102-and-130)) also play Career and Survival with one or two local players on desktop and in a browser.
+The freeware builds ([1.4.0](crimson-core/PORT.md#freeware-140), [1.3.0 and 1.0.2](crimson-core/PORT.md#freeware-102-and-130)) also run on desktop and in a browser. Play them at [crimson.land/versions](https://crimson.land/versions).
 
 ## Beyond the original
 

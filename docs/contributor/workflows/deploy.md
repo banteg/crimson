@@ -67,8 +67,8 @@ repository secrets if credentials should be available only to production jobs.
 Normal push CI keeps its path filters, so service-only, client-only, site and
 documentation commits may omit a deployment artifact. With no runtime run ID
 specified, the deployment preflight requests a **release-only** Crimson
-runtime run when no suitable build exists. It builds the verifier, game module
-and web package for this master commit, without repeating corpus, parity,
+runtime run when no suitable build exists. It builds the verifier, game module,
+web package and freeware pages for this master commit, without repeating corpus, parity,
 oracles or desktop builds. Existing required checks must already be green;
 checks and master are rechecked after the artifact build and before upload.
 
@@ -78,6 +78,12 @@ the web package. Manifests retain the original build commit and artifact hashes
 when reused. The release manifest separately identifies the commit being deployed.
 A source or toolchain change invalidates the affected build; a first cold
 preparation can still take a few minutes.
+
+The freeware pages (`/play/1.0.2/`, `/play/1.3.0/` and `/play/1.4.0/`) come from
+`freeware.yml`, which downloads the original packages pinned in `decomp/builds.json`
+and caches the result by its inputs, the `freeware` suite in
+`scripts/ci_changed_paths.py`. Their save files and scores stay in the player's
+browser, so nothing about them is reverified.
 
 A fingerprint names build inputs, not replay compatibility or permission to
 promote an old workflow run. The full SHA-256 is in each build manifest; replay
@@ -207,7 +213,8 @@ Cloudflare version ID. The `/deployment.txt` the workflow generates identifies
 the published commit. The smoke check polls it for up to 60 seconds to allow propagation and
 rejects a different revision before checking assets. Production smoke checks
 cover the site, leaderboard
-API, game page, JS/WASM and availability of all three game archives.
+API, game page, JS/WASM, the freeware games' files and availability of all three
+game archives.
 
 Each rehearsal and production preparation boots the packaged game in a fresh
 Chrome profile, plays and records a run, reloads its saves, and watches the

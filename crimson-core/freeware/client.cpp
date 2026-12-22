@@ -263,8 +263,10 @@ static void frame() {
   else if constexpr (FREEWARE_EDITION >= 10300)
     c.display->consume_front_screenshot(c.game);
 #ifdef __EMSCRIPTEN__
-  if (c.game.quit)
+  if (c.game.quit) {
     emscripten_cancel_main_loop();
+    EM_ASM({ Module.ended(); });
+  }
 #endif
 }
 } // namespace freeware

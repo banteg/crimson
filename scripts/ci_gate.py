@@ -43,7 +43,7 @@ def require(suite: str, needs: dict) -> None:
         if game or release:
             result("build-game", "success")
     elif suite == "client":
-        checks = {"client": flag("client") or release}
+        checks = {"client": flag("client") or release, "freeware": flag("freeware") or release}
         if flag("client") or release:
             result("build-game", "success")
     elif suite == "service":

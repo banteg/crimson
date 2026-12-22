@@ -39,7 +39,7 @@ export function requireTrustedRun(run, repository, sha) {
 
 export function requireArtifacts(artifacts, sha) {
   const selected = {};
-  for (const name of ["runtime-wasm", "crimsonland-web"]) {
+  for (const name of ["runtime-wasm", "crimsonland-web", "crimsonland-freeware"]) {
     const matches = artifacts.filter((artifact) => artifact.name === name);
     assert.ok(matches.length > 0, `Missing ${name} artifact; run Crimson runtime manually on master first`);
     for (const artifact of matches) assert.ok(Number.isSafeInteger(artifact.id) && artifact.id > 0, `Invalid ${name} artifact ID`);
@@ -72,7 +72,7 @@ export async function pages(path, key, request = api) {
   }
 }
 
-// Normal push CI can omit either artifact. Request only their producers, after master checks are green.
+// Normal push CI can omit any of the artifacts. Request only their producers, after master checks are green.
 export async function resolveRuntimeBuild(repository, sha, requested = "", {
   request = api, pause = delay, now = Date.now, timeoutMs = 600000, intervalMs = 10000,
 } = {}) {
@@ -132,7 +132,7 @@ async function main() {
   assert.equal((await api("branches/master")).commit.sha, sha, "Deployment is superseded by a newer master commit");
   requireGreenChecks(await pages(`commits/${sha}/check-runs?filter=all`, "check_runs"));
   writeFileSync("release.json", `${JSON.stringify(release, null, 2)}\n`);
-  appendFileSync(process.env.GITHUB_OUTPUT, `runtime_run_id=${release.runtime_run_id}\nwasm_artifact_id=${release.artifacts["runtime-wasm"]}\nweb_artifact_id=${release.artifacts["crimsonland-web"]}\n`);
+  appendFileSync(process.env.GITHUB_OUTPUT, `runtime_run_id=${release.runtime_run_id}\nwasm_artifact_id=${release.artifacts["runtime-wasm"]}\nweb_artifact_id=${release.artifacts["crimsonland-web"]}\nfreeware_artifact_id=${release.artifacts["crimsonland-freeware"]}\n`);
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Deploying \`${sha}\` from [runtime run ${release.runtime_run_id}](${release.runtime_url}).\n`);
 }
 

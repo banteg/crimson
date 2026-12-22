@@ -167,6 +167,28 @@ SUITES = {
         ),
         ("crimson-core/build.py", "crimson-core/client/*.py"),
     ),
+    # The 2002 freeware games' pages, built from the pinned original packages.
+    "freeware": Suite(
+        (
+            "crimson-core/freeware/",
+            "crimson-core/adapter.py",
+            "crimson-core/client/build.py",
+            "crimson-core/game/vendor/",
+            "decomp/1.4/",
+            "decomp/1.9/crimsonland/crimsonland/fx_spawn_particle_slow.cpp",
+            "decomp/builds.json",
+            "third_party/headers/",
+            "tools/match/include/",
+            "scripts/setup_test_data.py",
+            "scripts/unpack_game_bins.py",
+            "service/scripts/freeware.mjs",
+            "service/src/freeware.json",
+            ".github/workflows/freeware.yml",
+            ".github/workflows/core.yml",
+            ".github/workflows/deploy.yml",
+        ),
+        ("crimson-core/freeware/*.py",),
+    ),
     "service": Suite(
         (
             *CORE_BUILD,

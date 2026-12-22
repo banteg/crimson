@@ -11,12 +11,13 @@ import { r2Bucket } from "./r2.mjs";
 import { findVerdicts, replayInputs, replayPlan } from "./deploy-replays.mjs";
 import { listedReplays, settle, unexpectedFailures } from "./reverify.mjs";
 import { requireArtifacts, requireGreenChecks, requireTrustedRun, resolveRuntimeBuild, REQUIRED_CHECKS } from "./deploy-preflight.mjs";
+import { FILES, FREEWARE } from "./freeware.mjs";
 import { requireBuildIdentity, requireMigrations, packageManifest, verifyManifest, smoke, waitForRelease } from "./deploy-checks.mjs";
 
 const sha = "a".repeat(40);
 const run = { head_repository: { full_name: "banteg/crimson" }, head_branch: "master", head_sha: sha, path: ".github/workflows/core.yml", event: "push", status: "completed", conclusion: "success" };
 const checks = REQUIRED_CHECKS.map((name, id) => ({ id, name, app: { slug: "github-actions" }, status: "completed", conclusion: "success" }));
-const artifacts = ["runtime-wasm", "crimsonland-web"].map((name, index) => ({ id: index + 1, name, expired: false, size_in_bytes: 100, workflow_run: { head_sha: sha } }));
+const artifacts = ["runtime-wasm", "crimsonland-web", "crimsonland-freeware"].map((name, index) => ({ id: index + 1, name, expired: false, size_in_bytes: 100, workflow_run: { head_sha: sha } }));
 
 const service = join(import.meta.dirname, "..");
 test("parallel reverification matches serial verdicts and ground JPEGs, and aborts on a replay it cannot run", {
@@ -82,10 +83,10 @@ test("accepts only successful same-commit runtime builds from this repository's 
 });
 
 test("pins the newest artifact IDs across job reruns and refuses invalid newest artifacts", () => {
-  assert.deepEqual(requireArtifacts(artifacts, sha), { "runtime-wasm": 1, "crimsonland-web": 2 });
+  assert.deepEqual(requireArtifacts(artifacts, sha), { "runtime-wasm": 1, "crimsonland-web": 2, "crimsonland-freeware": 3 });
   assert.throws(() => requireArtifacts(artifacts.slice(1), sha), /runtime-wasm/);
   const newer = { ...artifacts[0], id: 100 };
-  assert.deepEqual(requireArtifacts([newer, ...artifacts], sha), { "runtime-wasm": 100, "crimsonland-web": 2 });
+  assert.deepEqual(requireArtifacts([newer, ...artifacts], sha), { "runtime-wasm": 100, "crimsonland-web": 2, "crimsonland-freeware": 3 });
   for (const patch of [{ expired: true }, { size_in_bytes: 0 }, { workflow_run: { head_sha: "b".repeat(40) } }]) {
     assert.throws(() => requireArtifacts([...artifacts, { ...newer, ...patch }], sha));
   }
@@ -114,7 +115,8 @@ test("release manifest requires a complete package and detects tampering or a di
     process.chdir(join(root, "service"));
     writeFileSync("../release.json", JSON.stringify({ sha }));
     assert.throws(() => packageManifest(), /ENOENT/);
-    const files = ["dist/index.html", "dist/play/index.html", "dist/play/index.js", "dist/play/index.wasm", "dist/ui/small.ttf", "dist/ui/small.woff2", "release-worker/index.js", "../crimson-core/build/wasm/core.wasm", "wrangler.jsonc"];
+    const files = ["dist/index.html", "dist/play/index.html", "dist/play/index.js", "dist/play/index.wasm", "dist/ui/small.ttf", "dist/ui/small.woff2", "release-worker/index.js", "../crimson-core/build/wasm/core.wasm", "wrangler.jsonc",
+      ...FREEWARE.flatMap((version) => FILES.map((name) => `dist/play/${version}/${name}`))];
     for (const file of files) {
       mkdirSync(join(file, ".."), { recursive: true });
       writeFileSync(file, "fixture");
@@ -140,11 +142,16 @@ test("release manifest requires a complete package and detects tampering or a di
 test("production smoke rejects another release, HTML instead of game files and missing archives", async () => {
   const wasm = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0);
   const artifacts = { "index.js": createHash("sha256").update("game").digest("hex"), "index.wasm": createHash("sha256").update(wasm).digest("hex") };
+  for (const version of FREEWARE) {
+    for (const name of ["index.js", "index.wasm"]) artifacts[`${version}/${name}`] = artifacts[name];
+    artifacts[`${version}/index.data`] = createHash("sha256").update("assets").digest("hex");
+  }
   const responseFor = (url) => {
     const path = new URL(url).pathname;
     if (path === "/deployment.txt") return new Response(sha);
     if (path.startsWith("/api/")) return Response.json({ board: "survival" });
     if (path.endsWith(".wasm")) return new Response(wasm);
+    if (path.endsWith(".data")) return new Response("assets");
     if (path.endsWith(".js")) return new Response("game", { headers: { "Content-Type": "application/javascript" } });
     return new Response("ok");
   };
@@ -152,7 +159,7 @@ test("production smoke rejects another release, HTML instead of game files and m
   await assert.rejects(smoke(artifacts, "https://example.test", "b".repeat(40), responseFor, { timeoutMs: 0 }), /another release/);
   await assert.rejects(smoke(artifacts, "https://example.test", sha, (url) =>
     new URL(url).pathname.endsWith(".wasm") ? new Response(wasm.slice(0, 4)) : responseFor(url)), /different index.wasm bytes/);
-  for (const path of ["/play/index.js", "/play/index.wasm", "/play/game/music.paq"]) {
+  for (const path of ["/play/index.js", "/play/index.wasm", "/play/game/music.paq", "/play/1.4.0/index.data"]) {
     await assert.rejects(smoke(artifacts, "https://example.test", sha, (url) => {
       if (new URL(url).pathname === path) return new Response("<html>", { status: path.endsWith(".paq") ? 404 : 200 });
       return responseFor(url);
@@ -214,7 +221,7 @@ test("reuses a successful same-commit build without dispatching new CI", async (
   };
   const release = await resolveRuntimeBuild("banteg/crimson", sha, "", { request });
   assert.equal(release.runtime_run_id, 123);
-  assert.deepEqual(release.artifacts, { "runtime-wasm": 1, "crimsonland-web": 2 });
+  assert.deepEqual(release.artifacts, { "runtime-wasm": 1, "crimsonland-web": 2, "crimsonland-freeware": 3 });
 });
 
 test("requests only release producers when artifacts are missing, then pins the completed build", async () => {

@@ -34,6 +34,7 @@ jobs:
       corpus: ${{ steps.detect.outputs.corpus }}
       client: ${{ steps.detect.outputs.client }}
       service: ${{ steps.detect.outputs.service }}
+      freeware: ${{ steps.detect.outputs.freeware }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
@@ -61,7 +62,7 @@ jobs:
             git fetch --no-tags --depth=1 origin "$BASE_SHA"
             base=(--base "$BASE_SHA")
           fi
-          python3 scripts/ci_changed_paths.py changed "${base[@]}" core core-gate core-game core-oracles client service | tee -a "$GITHUB_OUTPUT"
+          python3 scripts/ci_changed_paths.py changed "${base[@]}" core core-gate core-game core-oracles client service freeware | tee -a "$GITHUB_OUTPUT"
           if grep -q '^core=true$' "$GITHUB_OUTPUT"; then
             echo "corpus=true" >> "$GITHUB_OUTPUT"
           else
@@ -443,6 +444,11 @@ jobs:
     with:
       desktop: ${{ needs.changes.outputs.client == 'true' }}
 
+  freeware:
+    needs: changes
+    if: needs.changes.outputs.release == 'true' || needs.changes.outputs.freeware == 'true'
+    uses: ./.github/workflows/freeware.yml
+
   service:
     needs: [changes, build-wasm]
     if: needs.changes.outputs.service == 'true'
@@ -462,7 +468,7 @@ jobs:
 
   client-gate:
     name: client-gate
-    needs: [changes, build-game, client]
+    needs: [changes, build-game, client, freeware]
     if: always()
     runs-on: ubuntu-latest
     steps:

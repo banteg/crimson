@@ -38,6 +38,11 @@ nav = [
       { "Classic quirks" = "mechanics/systems/classic-quirks.md" },
     ]},
   ]},
+  { "Versions" = [
+    { "How early Crimsonland changed" = "re/static/reference/game-evolution.md" },
+    { "Early Crimsonland history" = "re/static/reference/history.md" },
+    { "1.9.8 rules" = "rewrite/rules-1.9.8.md" },
+  ]},
   { "Rewrite" = [
     { "Overview" = "rewrite/index.md" },
     { "Feature matrix" = "rewrite/feature-matrix.md" },
@@ -70,7 +75,6 @@ nav = [
       { "Overview" = "rewrite/parity/index.md" },
       { "Status" = "rewrite/status.md" },
       { "Original bugs" = "rewrite/original-bugs.md" },
-      { "1.9.8 rules" = "rewrite/rules-1.9.8.md" },
       { "Typ-o-Shooter text input" = "rewrite/parity/typo-mode-text-input.md" },
       { "Settings that steer the RNG" = "rewrite/parity/environment-rng.md" },
     ]},
@@ -96,8 +100,6 @@ nav = [
       ]},
       { "Reference" = [
         { "Overview" = "re/static/reference/index.md" },
-        { "Early Crimsonland history" = "re/static/reference/history.md" },
-        { "How early Crimsonland changed" = "re/static/reference/game-evolution.md" },
         { "Weapon table" = "re/static/reference/weapon-table.md" },
         { "Weapon ID map" = "re/static/reference/weapon-id-map.md" },
         { "UI weapon icons" = "re/static/reference/ui-weapon-icons.md" },

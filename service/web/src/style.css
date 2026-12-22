@@ -148,4 +148,6 @@ a.check{color:var(--label);text-decoration:none;white-space:nowrap}a.check:hover
 /* News keeps the original crimsonland.com's bar: the title and the date on navy between two blue rules. */
 .news+.news{margin-top:20px}.news img{max-width:100%}
 .news-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px;margin:2px 0 8px;padding:0 6px;
-  background:#112233;border-block:1px solid #3a6a8a}.news-bar h3{margin:0;color:#fff}.news-bar time{white-space:nowrap}
+  background:#112233;border-block:1px solid #3a6a8a}.news-bar h3{margin:0;color:#fff}.news-bar :is(time,span){white-space:nowrap}
+.version{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0}.version>div{flex:1 1 300px}.version p{margin:8px 0}
+.version img{display:block;width:240px;height:180px;object-fit:cover}

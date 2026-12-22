@@ -160,7 +160,7 @@ def build(root: Path, target: str, out: Path, install: Path | None, edition: str
                 *sources,
                 "-sUSE_SDL=3",
                 "-lidbfs.js",
-                "-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,addRunDependency,removeRunDependency",
+                "-sEXPORTED_RUNTIME_METHODS=callMain,FS,IDBFS,addRunDependency,removeRunDependency",
                 "-sALLOW_MEMORY_GROWTH",
                 "--preload-file",
                 f"{assets}@/assets",
