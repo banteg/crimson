@@ -89,54 +89,67 @@ export function verifyManifest(sha = process.env.GITHUB_SHA) {
   }
 }
 
-// Wait for the uploaded release to reach the public route before checking its assets.
-export async function waitForRelease(origin, sha, request = fetch, {
-  timeoutMs = 60000, intervalMs = 2000, now = Date.now, pause = delay,
-} = {}) {
-  const deadline = now() + timeoutMs;
-  let lastError;
+const POLLING = { timeoutMs: 60000, intervalMs: 2000, now: Date.now, pause: delay };
+
+// Retry a check until it passes, or fail with its last error once `deadline` has passed. It always runs once.
+async function retry(what, check, deadline, { intervalMs, now, pause }) {
   for (;;) {
     try {
-      const response = await request(`${origin}/deployment.txt`, {
-        headers: { "Cache-Control": "no-cache" },
-        signal: AbortSignal.timeout(Math.max(1, Math.min(10000, deadline - now()))),
-      });
-      assert.equal(response.status, 200, `/deployment.txt: HTTP ${response.status}`);
-      assert.equal((await response.text()).trim(), sha, "Production is serving another release");
-      console.log("GET /deployment.txt: ok");
-      return;
+      return await check();
     } catch (error) {
-      lastError = error;
+      const remaining = deadline - now();
+      if (remaining <= 0) throw new Error(`Timed out waiting for ${what}: ${error.message}`, { cause: error });
+      await pause(Math.min(intervalMs, remaining));
     }
-    const remaining = deadline - now();
-    if (remaining <= 0) throw new Error(`Timed out waiting for production release ${sha}: ${lastError.message}`, { cause: lastError });
-    await pause(Math.min(intervalMs, remaining));
   }
+}
+
+// Wait for the uploaded release to reach the public route before checking its assets.
+export async function waitForRelease(origin, sha, request = fetch, polling = {}) {
+  const schedule = { ...POLLING, ...polling };
+  const deadline = schedule.now() + schedule.timeoutMs;
+  await retry(`production release ${sha}`, async () => {
+    const response = await request(`${origin}/deployment.txt`, {
+      headers: { "Cache-Control": "no-cache" },
+      signal: AbortSignal.timeout(Math.max(1, Math.min(10000, deadline - schedule.now()))),
+    });
+    assert.equal(response.status, 200, `/deployment.txt: HTTP ${response.status}`);
+    assert.equal((await response.text()).trim(), sha, "Production is serving another release");
+  }, deadline, schedule);
+  console.log("GET /deployment.txt: ok");
+}
+
+async function checkPath(path, artifacts, origin, request) {
+  const head = path.endsWith(".paq");
+  const response = await request(`${origin}${path}`, { method: head ? "HEAD" : "GET", headers: { "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(30000) });
+  assert.equal(response.status, 200, `${path}: HTTP ${response.status}`);
+  // The Worker rewrites the head and returns the site shell with HTTP 200 for unknown routes.
+  const edition = FREEWARE.find((version) => path === `/play/${version}/`);
+  if (edition) {
+    const html = await response.text();
+    assert.ok(html.includes(`<title>Crimsonland ${edition} · crimson.land</title>`), `${path}: wrong game page`);
+    assert.match(html, /<canvas\b[^>]*\bid=["']?canvas["']?(?=[\s>])/, `${path}: missing game canvas`);
+    assert.match(html, /<script\b[^>]*\bsrc=["']?index\.js["']?(?=[\s>])/, `${path}: missing game loader`);
+  }
+  if (path.endsWith(".js")) assert.match(response.headers.get("content-type") || "", /javascript/, "Game JS is not JavaScript");
+  if (path.startsWith("/api/")) assert.ok((await response.json()).board, "Leaderboard did not return board JSON");
+  if (/\.(?:wasm|js|data)$/.test(path)) {
+    const name = path.slice("/play/".length);
+    const digest = createHash("sha256").update(new Uint8Array(await response.arrayBuffer())).digest("hex");
+    assert.equal(digest, artifacts[name], `Production serves different ${name} bytes than the tested package`);
+  }
+  console.log(`${head ? "HEAD" : "GET"} ${path}: ok`);
 }
 
 export async function smoke(artifacts, origin = "https://crimson.land", sha = process.env.GITHUB_SHA, request = fetch, polling = {}) {
   await waitForRelease(origin, sha, request, polling);
+  // One answer from the new release doesn't mean every Cloudflare server has it: others can still serve the previous
+  // one, so the pages share a deadline of their own.
+  const schedule = { ...POLLING, ...polling };
+  const deadline = schedule.now() + schedule.timeoutMs;
   for (const path of ["/", "/api/survival", "/play/", "/play/index.js", "/play/index.wasm", "/play/game/crimson.paq", "/play/game/sfx.paq", "/play/game/music.paq",
     ...FREEWARE_FILES.map((file) => `/${file.replace(/index\.html$/, "")}`)]) {
-    const head = path.endsWith(".paq");
-    const response = await request(`${origin}${path}`, { method: head ? "HEAD" : "GET", headers: { "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(30000) });
-    assert.equal(response.status, 200, `${path}: HTTP ${response.status}`);
-    // The Worker rewrites the head and returns the site shell with HTTP 200 for unknown routes.
-    const edition = FREEWARE.find((version) => path === `/play/${version}/`);
-    if (edition) {
-      const html = await response.text();
-      assert.ok(html.includes(`<title>Crimsonland ${edition} · crimson.land</title>`), `${path}: wrong game page`);
-      assert.match(html, /<canvas\b[^>]*\bid=["']?canvas["']?(?=[\s>])/, `${path}: missing game canvas`);
-      assert.match(html, /<script\b[^>]*\bsrc=["']?index\.js["']?(?=[\s>])/, `${path}: missing game loader`);
-    }
-    if (path.endsWith(".js")) assert.match(response.headers.get("content-type") || "", /javascript/, "Game JS is not JavaScript");
-    if (path.startsWith("/api/")) assert.ok((await response.json()).board, "Leaderboard did not return board JSON");
-    if (/\.(?:wasm|js|data)$/.test(path)) {
-      const name = path.slice("/play/".length);
-      const digest = createHash("sha256").update(new Uint8Array(await response.arrayBuffer())).digest("hex");
-      assert.equal(digest, artifacts[name], `Production serves different ${name} bytes than the tested package`);
-    }
-    console.log(`${head ? "HEAD" : "GET"} ${path}: ok`);
+    await retry(path, () => checkPath(path, artifacts, origin, request), deadline, schedule);
   }
 }
 

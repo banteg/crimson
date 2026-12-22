@@ -211,7 +211,9 @@ site files, verifier and Wrangler config. The deployment summary and
 `crimson-land-deployment` artifact retain the replay plan and Wrangler output, including the
 Cloudflare version ID. The `/deployment.txt` the workflow generates identifies
 the published commit. The smoke check polls it for up to 60 seconds to allow propagation and
-rejects a different revision before checking assets. Production smoke checks
+rejects a different revision before checking assets. Some Cloudflare servers can still
+serve the previous release after that, so each check retries for up to another 60
+seconds in total before the workflow fails. Production smoke checks
 cover the site, leaderboard
 API, game page, JS/WASM, the freeware games' files and availability of all three
 game archives.
