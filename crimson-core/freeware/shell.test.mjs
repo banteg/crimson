@@ -7,17 +7,29 @@ import vm from "node:vm";
 const html = readFileSync(new URL("shell.html", import.meta.url), "utf8");
 const script = html.split("<script>")[1].split("</script>")[0];
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-class HTMLScriptElement extends EventTarget {}
+// The download settles over several turns of the event loop.
+const settled = async (page) => {
+  for (let turn = 0; turn < 50 && !page.Module.getPreloadedPackage && page.elements.again.hidden; turn++) await settle();
+  await settle();
+};
 
-function tab(locks, root = "/freeware") {
+const served = () => new Response("assets", { headers: { "Content-Length": "6" } });
+
+// `script` answers the loader's script element, whose load starts the game.
+function tab(locks, { root = "/freeware", data = async () => served(), script: run = (element) => element.onload() } = {}) {
   const window = new EventTarget();
   const elements = {};
   for (const [tag, id] of html.matchAll(/<[^>]+ id="([^"]+)"[^>]*>/g)) {
-    elements[id] = { hidden: tag.includes(" hidden"), focus() {}, addEventListener() {}, classList: { add() {} } };
+    elements[id] = { hidden: tag.includes(" hidden"), focus() {}, addEventListener() {}, classList: { add() {}, remove() {} }, firstElementChild: { style: {} } };
   }
-  const document = { getElementById: (id) => elements[id] };
+  const document = {
+    getElementById: (id) => elements[id],
+    importNode: () => ({ querySelector: () => ({}) }),
+    body: { append: run },
+  };
   const context = vm.createContext({
-    document, navigator: { locks }, AbortController, HTMLScriptElement, matchMedia: () => ({ matches: false }),
+    document, navigator: { locks }, fetch: data, Response, TransformStream, console: { ...console, error() {} },
+    setTimeout() {}, clearTimeout() {}, matchMedia: () => ({ matches: false }),
     addEventListener: window.addEventListener.bind(window),
   });
   vm.runInContext(script.replace("@SAVE_ROOT@", root), context);
@@ -42,7 +54,7 @@ test("an edition reads saves only after the previous tab's last write completes"
       return next;
     },
   };
-  const first = tab(locks), second = tab(locks), other = tab(locks, "/freeware-1.3.0");
+  const first = tab(locks), second = tab(locks), other = tab(locks, { root: "/freeware-1.3.0" });
   for (const page of [first, second, other]) page.Module.onRuntimeInitialized();
   await settle();
   assert.deepEqual(first.reads, [true]);
@@ -69,18 +81,41 @@ test("without Web Locks the game can play but never syncs a shared directory", (
   assert.match(page.elements.scores.textContent, /can't keep high scores/);
 });
 
-test("failed script, data and wasm loads offer a retry even if initialization finishes later", () => {
-  for (const fail of [
-    () => Object.defineProperty(new Event("error"), "target", { value: new HTMLScriptElement() }),
-    () => new Event("unhandledrejection"),
-    (page) => page.Module.onAbort(),
+test("failed data, script and wasm loads offer a retry", async () => {
+  const dropped = new ReadableStream({ pull(controller) { controller.error(new TypeError("network error")); } });
+  for (const [failure, after] of [
+    [{ data: async () => { throw new TypeError("Failed to fetch"); } }],
+    [{ data: async () => new Response("missing", { status: 404 }) }],
+    [{ data: async () => new Response(dropped) }],
+    [{ script: (element) => element.onerror() }],
+    [{}, (page) => page.Module.onAbort("both async and sync fetching of the wasm failed")],
   ]) {
-    const page = tab();
-    const event = fail(page);
-    if (event) page.window.dispatchEvent(event);
-    page.Module.onRuntimeInitialized();
+    const page = tab(undefined, failure);
+    await settled(page);
+    after?.(page);
     assert.equal(page.elements.ready.hidden, true);
     assert.equal(page.elements.again.hidden, false);
-    assert.match(page.elements.status.textContent, /try again/);
+    assert.match(page.elements.status.textContent, /could not load/);
   }
+});
+
+test("errors from extensions and other scripts leave the game loading", async () => {
+  const page = tab();
+  page.window.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason: new Error("wallet: not connected") }));
+  page.window.dispatchEvent(new Event("error"));
+  await settled(page);
+  assert.equal(page.elements.again.hidden, true);
+  assert.equal(new TextDecoder().decode(page.Module.getPreloadedPackage()), "assets");
+  page.Module.onRuntimeInitialized();
+  assert.equal(page.elements.ready.hidden, false);
+});
+
+test("a crash during play is not a failed load", () => {
+  const page = tab();
+  page.Module.onRuntimeInitialized();
+  page.Module.callMain = () => {};
+  page.elements.play.onclick();
+  page.Module.onAbort("unreachable");
+  assert.match(page.elements.status.textContent, /stopped/);
+  assert.equal(page.elements.again.hidden, false);
 });

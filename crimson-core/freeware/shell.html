@@ -53,6 +53,7 @@
 <button id="fullscreen" class="corner" type="button" title="Fullscreen" aria-label="Fullscreen" hidden>
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg>
 </button>
+<template id="loader">{{{ SCRIPT }}}</template>
 <script>
   const SAVES = "@SAVE_ROOT@";
   const element = (id) => document.getElementById(id);
@@ -100,17 +101,33 @@
     say(message);
   }
 
-  // Emscripten aborts on a failed wasm load. The script itself and the preload
-  // promise for index.data fail separately, before the runtime is ready.
-  const loading = new AbortController();
-  function loadFailed() {
-    loading.abort();
+  // The page downloads the game itself, so that only these files failing counts: an extension's own errors reach the
+  // window too. The wasm loads once the script runs, and its failure aborts (Module.onAbort).
+  async function load() {
+    const response = await fetch("index.data");
+    if (!response.ok) throw new Error(`index.data: HTTP ${response.status}`);
+    const total = Number(response.headers.get("Content-Length")), bar = element("progress").firstElementChild;
+    let loaded = 0;
+    const counted = response.body.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        loaded += chunk.length;
+        if (total) bar.style.width = `${(100 * loaded) / total}%`;
+        controller.enqueue(chunk);
+      },
+    }));
+    const data = await new Response(counted).arrayBuffer();
+    Module.getPreloadedPackage = () => data;
+    const script = document.importNode(element("loader").content, true).querySelector("script");
+    await new Promise((resolve, reject) => {
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("index.js did not load"));
+      document.body.append(script);
+    });
+  }
+  function loadFailed(error) {
+    console.error(error);
     finish("The game could not load. Please try again.");
   }
-  addEventListener("error", (event) => {
-    if (event.target instanceof HTMLScriptElement) loadFailed();
-  }, { capture: true, signal: loading.signal });
-  addEventListener("unhandledrejection", loadFailed, { signal: loading.signal });
 
   function ready() {
     say("");
@@ -142,13 +159,7 @@
     canvas,
     // The game starts on Play: the browser lets it make sound only after a click.
     noInitialRun: true,
-    setStatus: (text) => {
-      const [, loaded, total] = /\((\d+)\/(\d+)\)/.exec(text) ?? [];
-      if (total) element("progress").firstElementChild.style.width = `${(100 * loaded) / total}%`;
-    },
     onRuntimeInitialized: () => {
-      if (loading.signal.aborted) return;
-      loading.abort();
       element("progress").hidden = true;
       Module.FS.mkdir(SAVES);
       if (!navigator.locks) {
@@ -161,9 +172,10 @@
         finish("Could not load your high scores. Please try again.");
       });
     },
-    onAbort: () => {
+    onAbort: (reason) => {
       release?.();
-      loadFailed();
+      if (running) finish("The game stopped. Please try again.");
+      else loadFailed(reason);
     },
     // End. on the title menu (freeware/client.cpp).
     ended: () => {
@@ -179,7 +191,7 @@
     canvas.focus();
     Module.callMain([]);
   };
+  load().catch(loadFailed);
 </script>
-{{{ SCRIPT }}}
 </body>
 </html>
