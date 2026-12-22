@@ -7,7 +7,7 @@ import { coopRoute } from "./coop";
 import { type Env, json, refuse } from "./http";
 import { playerLabel, runLabel } from "../web/src/names";
 import { authorizeUrl, completeLink, PROVIDERS, provider } from "./oauth";
-import { buildTitle, CUSTOM_QUEST_ID, pageBuild, QUEST, type QuestBoard, questPage, questPlayPath, questsPath, survivalPage } from "./paths";
+import { buildTitle, CUSTOM_QUEST_ID, freewarePage, pageBuild, QUEST, type QuestBoard, questPage, questPlayPath, questsPath, survivalPage } from "./paths";
 import { groundFor, postRun, timelineFor } from "./runs";
 import {
   boardTitle,
@@ -223,6 +223,21 @@ async function handle(request: Request, env: Env, url: URL): Promise<Response> {
       player: { url: url.toString(), width: VIEW_W, height: VIEW_H },
     });
   }
+  // The 2002 freeware games' pages, staged by `npm run freeware`.
+  if (request.method === "GET" && freewarePage(`${url.pathname}/`)) return Response.redirect(new URL(`${url.pathname}/`, url).toString(), 301);
+  const freeware = request.method === "GET" ? freewarePage(url.pathname) : null;
+  if (freeware) {
+    const page = await env.ASSETS.fetch(request);
+    if (!page.ok) return page;
+    const response = withPreview(page, url, {
+      title: `Crimsonland ${freeware}`,
+      description: "Play the 2002 freeware version of Crimsonland in your browser. No installation required!",
+      image: { url: `${url.origin}/versions/${freeware}.jpg`, width: 640, height: 480 },
+      player: null,
+    });
+    response.headers.set("Content-Security-Policy", NO_FRAMES);
+    return response;
+  }
   if ((match = /^(GET|HEAD) \/play\/game\/(.+)$/.exec(route))) {
     const key = `${GAME_VERSION}/${match[2]}`;
     const head = match[1] === "HEAD";
@@ -350,7 +365,7 @@ async function handle(request: Request, env: Env, url: URL): Promise<Response> {
 
   // The site: its files, else its page with the route's title and preview tags.
   // Quest routes end in ".1" and such, so only real file extensions count as files.
-  if (/\.(?:js|css|png|jpg|svg|ico|woff2|txt|map|webmanifest|wasm)$/i.test(url.pathname)) return env.ASSETS.fetch(request);
+  if (/\.(?:js|css|png|jpg|svg|ico|woff2|txt|map|webmanifest|wasm|data)$/i.test(url.pathname)) return env.ASSETS.fetch(request);
   const moved = movedPath(url.pathname);
   if (moved) return Response.redirect(new URL(`${moved}${url.search}`, url).toString(), 301);
   return shell(env, url);
@@ -421,14 +436,16 @@ async function routePreview(env: Env, url: URL): Promise<Preview> {
       player: { url: `${url.origin}/play/?watch=${run.id}`, width: VIEW_W, height: VIEW_H },
     };
   }
-  return titled(({ "/news": "News", "/about": "About","/privacy": "Privacy", "/terms": "Terms", "/analytics": "Gameplay analytics" } as Record<string, string>)[path] ?? null);
+  return titled(({ "/versions": "Versions", "/news": "News", "/about": "About","/privacy": "Privacy", "/terms": "Terms", "/analytics": "Gameplay analytics" } as Record<string, string>)[path] ?? null);
 }
 
+// The site's pages never show inside another site's: only the main game (/play/) does, as a post's player card.
+const NO_FRAMES = "frame-ancestors 'none'";
+
 // The site's one page, titled for the route so shared links preview what they point at.
-// The site's pages never show inside another site's: only the game (/play/) does, as a post's player card.
 async function shell(env: Env, url: URL): Promise<Response> {
   const page = withPreview(await env.ASSETS.fetch(new Request(new URL("/", url))), url, await routePreview(env, url));
-  page.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  page.headers.set("Content-Security-Policy", NO_FRAMES);
   return page;
 }
 

@@ -68,11 +68,19 @@ jobs:
           run-id: ${{ steps.source.outputs.runtime_run_id }}
           github-token: ${{ github.token }}
           path: artifacts/client
-      - name: Stage the tested browser client
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ steps.source.outputs.freeware_artifact_id }}
+          merge-multiple: true
+          run-id: ${{ steps.source.outputs.runtime_run_id }}
+          github-token: ${{ github.token }}
+          path: artifacts/freeware
+      - name: Stage the tested browser clients
         run: |
           mkdir -p service/public/play
           tar -xzf artifacts/client/crimsonland-web.tar.gz -C artifacts/client
           cp artifacts/client/web/index.{html,js,wasm} artifacts/client/web/build.json service/public/play/
+          tar -xzf artifacts/freeware/crimsonland-freeware.tar.gz -C service/public/play
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"

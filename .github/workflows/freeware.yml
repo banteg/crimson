@@ -1,0 +1,66 @@
+name: Freeware client
+
+# The 2002 freeware games' pages, built from the pinned original packages for crimson.land/play/<version>/.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  EMSDK_VERSION: "6.0.10"
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Name the page inputs
+        id: inputs
+        run: echo "hash=$(python3 scripts/ci_changed_paths.py hash freeware)" >> "$GITHUB_OUTPUT"
+      - name: Restore the pages
+        id: pages
+        uses: actions/cache@v5
+        with:
+          path: crimsonland-freeware.tar.gz
+          key: freeware-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.EMSDK_VERSION }}-${{ steps.inputs.outputs.hash }}
+      - name: Setup Emscripten
+        if: steps.pages.outputs.cache-hit != 'true'
+        uses: mymindstorm/setup-emsdk@v16
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: emsdk-cache
+      - uses: actions/setup-node@v6
+        if: steps.pages.outputs.cache-hit != 'true'
+        with:
+          node-version: "24"
+      - name: Check save handoff and load failures
+        if: steps.pages.outputs.cache-hit != 'true'
+        run: node --test crimson-core/freeware/shell.test.mjs
+      - name: Install FFmpeg
+        if: steps.pages.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Download and unpack the original packages
+        if: steps.pages.outputs.cache-hit != 'true'
+        run: |
+          python3 scripts/setup_test_data.py --only freeware
+          python3 scripts/unpack_game_bins.py $(jq -r '.[]' service/src/freeware.json)
+      - name: Build the pages
+        if: steps.pages.outputs.cache-hit != 'true'
+        run: |
+          uv sync --frozen --group dev
+          node service/scripts/freeware.mjs
+          tar -C service/public/play -czf crimsonland-freeware.tar.gz $(jq -r '.[]' service/src/freeware.json)
+        env:
+          UV_NO_SYNC: "1"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: crimsonland-freeware
+          path: crimsonland-freeware.tar.gz
+          if-no-files-found: error

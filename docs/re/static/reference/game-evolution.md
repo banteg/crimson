@@ -6,7 +6,7 @@ tags:
 
 # How early Crimsonland changed
 
-The same **Begin game.** button leads to noticeably different games in the surviving freeware builds. The observations below come from the shipped files and the named Windows executable. Addresses are virtual addresses in that release's `crimson.exe`. The [release history](history.md) gives package provenance and dates.
+The same **Begin game.** button leads to noticeably different games in the surviving freeware builds. You can [play all three](https://crimson.land/versions) in your browser. The observations below come from the shipped files and the named Windows executable. Addresses are virtual addresses in that release's `crimson.exe`. The [release history](history.md) gives package provenance and dates.
 
 | What the player sees | 1.0.2 | 1.3.0 | 1.4.0 |
 | --- | --- | --- | --- |

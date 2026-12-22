@@ -17,6 +17,8 @@
   #progress { width: min(360px, 80vw); height: 4px; background: rgb(255 255 255 / 0.1); }
   #progress div { height: 100%; width: 0; background: var(--row-on); transition: width 0.1s linear; }
   #touch { max-width: 420px; color: var(--dim); }
+  #older { margin: 0; }
+  #older a { color: var(--row-on); }
   .buttons { justify-content: center; }
   #cover { overflow: auto; justify-content: safe center; }
   #profile-files { max-width: 38rem; }
@@ -82,6 +84,7 @@
     <button id="here" type="button" class="button wide"><span>Play here</span></button>
     <button id="force-here" type="button" class="button wide" hidden><span>Force takeover</span></button>
   </div>
+  <p id="older" hidden><a href="/versions">Older versions</a></p>
   <details id="profile-files" hidden>
     <summary>Backups and recordings</summary>
     <fieldset id="file-actions">
@@ -658,12 +661,15 @@
     if (linkedCoop && framed) outside.hidden = false;
     else if (linkedCoop) play.firstChild.textContent = "Join";
     playCoop.hidden = framed || !!(linked || linkedQuest || linkedCoop);
+    // A link to a run, a quest or a room is for this game alone.
+    document.getElementById("older").hidden = playCoop.hidden;
     play.focus();
     const start = (coop) => {
       if (fileBusy || handoff || moved) return;
       gameRunning = true;
       filesPanel.hidden = true;
       buttons.hidden = true;
+      document.getElementById("older").hidden = true;
       say("Starting…");
       removeRunDependency("game files");
       if (coop) startCoop(coop);

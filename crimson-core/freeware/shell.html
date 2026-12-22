@@ -1,25 +1,185 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,">
-<title>Crimsonland v@EDITION@</title>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crimsonland @EDITION@ · crimson.land</title>
+<!-- The site's font, colors and game buttons (service/public/game.css). The page plays without them too. -->
+<link rel="stylesheet" href="/game.css">
 <style>
-html,body{height:100%;margin:0;background:#080808;color:#ddd;font:16px monospace}
-body{display:grid;place-items:center}canvas{width:min(100vw,calc(100vh * 4 / 3));height:min(75vw,100vh);outline:none}
-#status{position:absolute}
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a07; color: var(--text, #e6e6e6);
+    font: 16px/20px "Crimson Small", Arial, sans-serif; -webkit-font-smoothing: none; }
+  body { display: grid; place-items: center; }
+  canvas { width: min(100vw, calc(100vh * 4 / 3)); height: min(75vw, 100vh); outline: none; }
+  #cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+    gap: 18px; overflow: auto; text-align: center; padding: 16px; background: #0b0a07; }
+  #cover img { width: min(480px, 90vw); }
+  #cover h1 { margin: 0; color: var(--label, #b3b3b3); font: bold 20px/32px "Courier New", Courier, monospace; }
+  #cover p { max-width: 420px; margin: 0; color: var(--dim, #7d7d7d); }
+  #status { min-height: 20px; color: var(--label, #b3b3b3); }
+  #progress { width: min(360px, 80vw); height: 4px; background: rgb(255 255 255 / 0.1); }
+  #progress div { height: 100%; width: 0; background: var(--row-on, #46b4f0); }
+  .buttons { justify-content: center; }
+  .button:focus-visible { outline: none; color: #fff; }
+  .button:focus-visible::before { opacity: 1; }
+  .corner { position: fixed; top: 6px; width: 32px; height: 32px; padding: 6px; border: 0; border-radius: 4px; box-sizing: border-box;
+    background: rgb(11 10 7 / 0.6); color: rgb(255 255 255 / 0.7); cursor: pointer; transition: opacity 0.3s; opacity: 0; pointer-events: none; }
+  .corner.shown { opacity: 1; pointer-events: auto; }
+  .corner:hover { color: #fff; }
+  .corner svg { display: block; width: 20px; height: 20px; }
+  #home { left: 6px; }
+  #fullscreen { right: 6px; }
+  [hidden] { display: none !important; }
 </style>
-<canvas id="canvas" width="@WIDTH@" height="@HEIGHT@" tabindex="0" aria-label="Crimsonland v@EDITION@"></canvas>
-<div id="status">Loading Crimsonland v@EDITION@…</div>
+</head>
+<body>
+<canvas id="canvas" width="@WIDTH@" height="@HEIGHT@" tabindex="-1" aria-label="Crimsonland @EDITION@"></canvas>
+<div id="cover">
+  <img src="/versions/@EDITION@.jpg" alt="" onerror="this.hidden = true">
+  <h1>Crimsonland @EDITION@</h1>
+  <div id="status">Loading…</div>
+  <div id="progress"><div></div></div>
+  <div id="ready" class="buttons" hidden><button id="play" type="button" class="button"><span>Play</span></button></div>
+  <div id="again" class="buttons" hidden>
+    <button type="button" class="button wide" onclick="location.reload()"><span>Play again</span></button>
+    <a class="button wide" href="/versions"><span>Other versions</span></a>
+  </div>
+  <p>Move with WASD, aim with the mouse and hold the left button to fire. <span id="scores">High scores stay in this browser.</span></p>
+  <p id="touch" hidden>You'll need a keyboard and mouse for this one.</p>
+</div>
+<a id="home" class="corner shown" href="/versions" title="Versions" aria-label="Back to versions">
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4l-6 6 6 6"/></svg>
+</a>
+<button id="fullscreen" class="corner" type="button" title="Fullscreen" aria-label="Fullscreen" hidden>
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg>
+</button>
 <script>
-const canvas=document.querySelector("canvas");canvas.focus();
-canvas.addEventListener("pointerdown",()=>canvas.focus());
-canvas.addEventListener("contextmenu",event=>event.preventDefault());
-var Module={canvas, preRun:[function() {
-  Module.FS.mkdir("@SAVE_ROOT@");
-  Module.FS.mount(Module.IDBFS,{autoPersist:true},"@SAVE_ROOT@");
-  Module.addRunDependency("load-scores");
-  Module.FS.syncfs(true,error=>{if(error) console.warn("Score storage unavailable",error);Module.removeRunDependency("load-scores");});
-}], onRuntimeInitialized(){document.querySelector("#status").hidden=true;}};
+  const SAVES = "@SAVE_ROOT@";
+  const element = (id) => document.getElementById(id);
+  const canvas = element("canvas"), cover = element("cover"), fullscreen = element("fullscreen"), home = element("home");
+  const say = (text) => (element("status").textContent = text);
+  let running = false;
+
+  canvas.addEventListener("pointerdown", () => canvas.focus());
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+  element("touch").hidden = !matchMedia("(pointer: coarse)").matches || matchMedia("(any-pointer: fine)").matches;
+
+  // The corner buttons show while the cursor is near them, and briefly once the game starts.
+  let hide;
+  const showCorners = (ms) => {
+    for (const corner of [home, fullscreen]) corner.classList.add("shown");
+    clearTimeout(hide);
+    hide = setTimeout(() => running && [home, fullscreen].forEach((corner) => corner.classList.remove("shown")), ms);
+  };
+  addEventListener("pointermove", (event) => event.clientY < 80 && (event.clientX < 80 || event.clientX > innerWidth - 80) && showCorners(1500));
+  // Escape stays the game's where the browser allows it; holding it still leaves.
+  fullscreen.onclick = async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else {
+      await document.documentElement.requestFullscreen();
+      await navigator.keyboard?.lock?.(["Escape"]).catch(() => {});
+    }
+    canvas.focus();
+  };
+
+  // Left Ctrl aims and W walks, which together close the tab on Windows and Linux: ask first.
+  let control = false;
+  for (const type of ["keydown", "keyup"]) addEventListener(type, (event) => (control = event.ctrlKey), true);
+  addEventListener("blur", () => (control = false));
+  addEventListener("beforeunload", (event) => running && control && event.preventDefault());
+
+  function finish(message) {
+    running = false;
+    if (document.fullscreenElement) document.exitFullscreen();
+    cover.hidden = false;
+    fullscreen.hidden = true;
+    home.classList.add("shown");
+    element("progress").hidden = true;
+    element("ready").hidden = true;
+    element("again").hidden = false;
+    say(message);
+  }
+
+  // Emscripten aborts on a failed wasm load. The script itself and the preload
+  // promise for index.data fail separately, before the runtime is ready.
+  const loading = new AbortController();
+  function loadFailed() {
+    loading.abort();
+    finish("The game could not load. Please try again.");
+  }
+  addEventListener("error", (event) => {
+    if (event.target instanceof HTMLScriptElement) loadFailed();
+  }, { capture: true, signal: loading.signal });
+  addEventListener("unhandledrejection", loadFailed, { signal: loading.signal });
+
+  function ready() {
+    say("");
+    element("ready").hidden = false;
+    element("play").focus();
+  }
+
+  // IDBFS replaces the whole directory. Read it only after the previous tab
+  // has finished writing, and keep this edition's lock through the last save.
+  let release;
+  async function ownSaves() {
+    say("Loading high scores…");
+    const { FS, IDBFS } = Module;
+    const root = FS.mount(IDBFS, { autoPersist: true }, SAVES);
+    await new Promise((resolve, reject) => FS.syncfs(true, (error) => error ? reject(error) : resolve()));
+    await new Promise((resolve) => {
+      release = resolve;
+      ready();
+    });
+    // Auto-persist batches writes on a timer, including writes in the last frame.
+    if (root.mount.idbPersistState) {
+      await new Promise((resolve) => {
+        IDBFS.onAutoPersistStateChanged = (busy) => { if (!busy) resolve(); };
+      });
+    }
+  }
+
+  var Module = {
+    canvas,
+    // The game starts on Play: the browser lets it make sound only after a click.
+    noInitialRun: true,
+    setStatus: (text) => {
+      const [, loaded, total] = /\((\d+)\/(\d+)\)/.exec(text) ?? [];
+      if (total) element("progress").firstElementChild.style.width = `${(100 * loaded) / total}%`;
+    },
+    onRuntimeInitialized: () => {
+      if (loading.signal.aborted) return;
+      loading.abort();
+      element("progress").hidden = true;
+      Module.FS.mkdir(SAVES);
+      if (!navigator.locks) {
+        element("scores").textContent = "This browser can't keep high scores after you leave.";
+        return ready();
+      }
+      say("Waiting for another tab. Close it or quit this version there to play here.");
+      navigator.locks.request("crimson" + SAVES, ownSaves).catch((error) => {
+        console.warn("Score storage unavailable", error);
+        finish("Could not load your high scores. Please try again.");
+      });
+    },
+    onAbort: () => {
+      release?.();
+      loadFailed();
+    },
+    // End. on the title menu (freeware/client.cpp).
+    ended: () => {
+      release?.();
+      finish("Thanks for playing!");
+    },
+  };
+  element("play").onclick = () => {
+    running = true;
+    cover.hidden = true;
+    fullscreen.hidden = !document.fullscreenEnabled;
+    showCorners(3000);
+    canvas.focus();
+    Module.callMain([]);
+  };
 </script>
 {{{ SCRIPT }}}
+</body>
 </html>

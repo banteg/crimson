@@ -84,9 +84,10 @@ def test_unrelated_client_and_service_builds_do_not_fail_the_core_gate() -> None
 @pytest.mark.parametrize("suite,build", [("client", "build-game"), ("service", "build-wasm")])
 def test_client_and_service_require_both_the_build_and_consumer(suite: str, build: str) -> None:
     needs = {
-        "changes": {"result": "success", "outputs": {suite: "true", "release": "false"}},
+        "changes": {"result": "success", "outputs": {suite: "true", "release": "false", "freeware": "false"}},
         build: {"result": "success"},
         suite: {"result": "success"},
+        "freeware": {"result": "skipped"},
     }
     require(suite, needs)
     for job in (build, suite):
@@ -125,17 +126,20 @@ def test_master_requires_release_builds_even_when_tests_are_irrelevant(job: str,
 
 def test_master_requires_web_package_without_running_service_or_desktop_tests() -> None:
     needs = {
-        "changes": {"result": "success", "outputs": {"release": "true", "client": "false", "service": "false"}},
+        "changes": {"result": "success", "outputs": {"release": "true", "client": "false", "service": "false", "freeware": "false"}},
         "build-game": {"result": "success"},
         "build-wasm": {"result": "success"},
         "client": {"result": "success"},
+        "freeware": {"result": "success"},
         "service": {"result": "skipped"},
     }
     require("client", needs)
     require("service", needs)
-    needs["client"]["result"] = "skipped"
-    with pytest.raises(ValueError):
-        require("client", needs)
+    for job in ("client", "freeware"):
+        skipped = deepcopy(needs)
+        skipped[job]["result"] = "skipped"
+        with pytest.raises(ValueError):
+            require("client", skipped)
 
 
 @pytest.fixture(params=[False, True], ids=["default-env", "inherited-git-env"])

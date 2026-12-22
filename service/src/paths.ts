@@ -3,12 +3,17 @@
 // /quests/coop/2.3 and /quests/hardcore/coop/2.3. The Worker and the site both route by these. Each page shows 1.9.93's
 // boards; ?build=1.9.8 shows 1.9.8's (withBuild).
 import { type Board, BOARDS, type Build, BUILDS, DEFAULT_BUILD } from "./api-types";
+import FREEWARE from "./freeware.json";
 
 export const QUEST = /^[1-5]\.(?:[1-9]|10)$/;
 export const CUSTOM_QUEST_ID = /^[0-9a-f]{12}$/;
 
 export type SurvivalBoard = "survival" | "survival-coop";
 export type QuestBoard = Exclude<Board, SurvivalBoard>;
+
+// The 2002 freeware games, each a page of its own at /play/<version>/ (crimson-core/freeware), and that page's version.
+// Unlike BUILDS they are separate games, with no replays, ranks or rules in common with the main one.
+export const freewarePage = (path: string): string | null => FREEWARE.find((version) => path === `/play/${version}/`) ?? null;
 
 // A Survival board's page.
 export function survivalPage(path: string): SurvivalBoard | null {

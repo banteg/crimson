@@ -46,6 +46,7 @@ import { PilotName, PlayerName, PROVIDER_LABELS, RunPlayers } from "./players";
 import { runPanels, SIGNAL_LABELS } from "./run";
 import { CoopAnalytics } from "./coop-analytics";
 import { questTokens } from "./quest-source";
+import { VERSIONS } from "./versions";
 import weaponData from "./weapons.json";
 
 // What a route shows once its data has arrived: the page title, the quest whose terrain the ground shows (null for
@@ -370,6 +371,15 @@ async function home(): Promise<Screen> {
           <h2>Latest News</h2>
           <For each={NEWS.slice(0, HOME_NEWS)}>{(post) => <NewsPost post={post} />}</For>
           <p><a href="/news">News archive</a></p>
+        </>
+      ),
+      () => (
+        <>
+          <h2>Before 2003</h2>
+          <p>
+            Crimsonland started out as a freeware game in 2002. Three of the old versions are <a href="/versions">ready to play</a> in your
+            browser. No download required!
+          </p>
         </>
       ),
       () => (
@@ -1457,6 +1467,7 @@ export async function resolve(url: URL, nav: Navigator): Promise<Screen> {
   else if ((match = /^\/login\/([0-9a-f]{64})$/.exec(path))) screen = await login(match[1]!, nav);
   else if (path === "/account") screen = await account(nav);
   else if ((match = /^\/runs\/([0-9a-f]{64})$/.exec(path))) screen = await runPage(match[1]!, nav);
+  else if (path === "/versions") screen = VERSIONS;
   else if (path === "/news") screen = NEWS_SCREEN;
   else if (path === "/about") screen = ABOUT;
   else if (path === "/privacy") screen = PRIVACY;
